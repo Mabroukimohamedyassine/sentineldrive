@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	encode gzip
+	handle /mqtt* {
+		reverse_proxy mosquitto:9001
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}

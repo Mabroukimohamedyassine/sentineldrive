@@ -1,0 +1,5 @@
+paho-mqtt>=2.0
+numpy
+opencv-python
+ultralytics      # YOLO11n for edge CV + command twin (pulls torch)
+lap              # ByteTrack association

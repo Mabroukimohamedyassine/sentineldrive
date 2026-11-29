@@ -1,0 +1,76 @@
+"""Shared MQTT helper for SentinelDrive Python services."""
+import argparse, json, os, time, uuid
+import paho.mqtt.client as mqtt
+
+
+def base_args(desc: str) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=desc)
+    p.add_argument("--broker", default="localhost")
+    p.add_argument("--port", type=int, default=1883)
+    p.add_argument("--device", default="sd-001")
+    p.add_argument("--user", default=os.environ.get("MQTT_USER"))
+    p.add_argument("--password", default=os.environ.get("MQTT_PASS"))
+    return p
+
+
+class Bus:
+    """Thin wrapper: topic helpers + JSON publish + per-suffix handlers."""
+
+    def __init__(self, broker, port, device, client_id, will=None, user=None, password=None):
+        self.root = f"sentinel/{device}/"
+        self.handlers = {}
+        self.c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                             client_id=f"{client_id}-{uuid.uuid4().hex[:6]}")
+        if will:
+            self.c.will_set(self.root + will[0], json.dumps(will[1]), qos=1, retain=True)
+        self.c.on_connect = self._on_connect
+        self.c.on_message = self._on_message
+        self.c.reconnect_delay_set(1, 10)
+        if user:
+            self.c.username_pw_set(user, password)
+        self.c.connect(broker, port, keepalive=30)
+        self.on_connected = None
+
+    def t(self, suffix):
+        return self.root + suffix
+
+    def on(self, suffix, fn):
+        self.handlers[suffix] = fn
+
+    def _on_connect(self, c, u, flags, rc, props=None):
+        for s in self.handlers:
+            c.subscribe(self.root + s, qos=1)
+        if self.on_connected:
+            self.on_connected()
+
+    def _on_message(self, c, u, msg):
+        suffix = msg.topic[len(self.root):]
+        fn = self.handlers.get(suffix)
+        if not fn:
+            for pat, f in self.handlers.items():
+                if pat.endswith("#") and suffix.startswith(pat[:-1]):
+                    fn = f
+                    break
+        if not fn:
+            return
+        try:
+            data = json.loads(msg.payload or b"{}")
+        except json.JSONDecodeError:
+            data = {"raw": msg.payload.decode(errors="replace")}
+        try:
+            fn(data, suffix)
+        except Exception as e:  # keep the loop alive
+            print(f"[handler {suffix}] error: {e!r}")
+
+    def pub(self, suffix, obj, qos=0, retain=False):
+        self.c.publish(self.root + suffix, json.dumps(obj, separators=(",", ":")), qos=qos, retain=retain)
+
+    def start(self):
+        self.c.loop_start()
+
+    def forever(self):
+        self.c.loop_forever()
+
+
+def now():
+    return round(time.time(), 2)

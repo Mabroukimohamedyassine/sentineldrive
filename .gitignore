@@ -1,0 +1,11 @@
+__pycache__/
+simulator/flash/
+*.log
+_dbg.jpg
+vision/models/*.pt
+deploy/.env
+deploy/*.pem
+firmware/build/
+firmware/managed_components/
+.claude/settings.local.json
+deploy/.env.cloud

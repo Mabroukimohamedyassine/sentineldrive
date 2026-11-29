@@ -1,0 +1,21 @@
+menu "SentinelDrive"
+    config SD_DEVICE_ID
+        string "Device id (MQTT topic root sentinel/<id>/)"
+        default "sd-001"
+    config SD_WIFI_SSID
+        string "Default Wi-Fi SSID (overridable over MQTT, stored in NVS)"
+        default "SentinelNet"
+    config SD_WIFI_PASS
+        string "Default Wi-Fi password"
+        default "changeme123"
+    config SD_MQTT_URI
+        string "Default MQTT broker URI"
+        default "mqtt://192.168.1.10"
+    config SD_ENABLE_AI
+        bool "Enable on-device YOLO11n command detection (ESP32-S3 + PSRAM only)"
+        default y if IDF_TARGET_ESP32S3
+        default n
+    config SD_HIST_MAX_ROWS
+        int "History rows per file before rotation"
+        default 2000
+endmenu

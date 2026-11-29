@@ -1,0 +1,4 @@
+PubSubClient
+ArduinoJson
+Adafruit MPU6050
+DHT sensor library for ESPx

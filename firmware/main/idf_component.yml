@@ -1,0 +1,9 @@
+## Managed components (downloaded by the IDF Component Manager at build time)
+dependencies:
+  idf: ">=5.3"
+  ## On-device YOLO11n (COCO) + JPEG decoder. Enabled with `idf.py menuconfig` → SentinelDrive → Enable AI
+  ## (see ai_cmd.cpp). Kept as rules so the base build works offline / on plain ESP32.
+  espressif/coco_detect:
+    version: "*"
+    rules:
+      - if: "target in [esp32s3, esp32p4]"

@@ -1,0 +1,49 @@
+# SentinelDrive cloud stack (AWS EC2 t3.micro) — see deploy/README.md
+#   caddy     : HTTPS (Let's Encrypt via sslip.io) → dashboard + wss://<host>/mqtt
+#   mosquitto : MQTT 1883 (devices) + WebSocket 9001 (behind Caddy). Anonymous = read-only.
+#   twin      : digital twin of the ESP32 (device id sd-cloud) incl. ONNX YOLO11n for ai/infer
+#   fusion    : risk engine (0-100) for sd-cloud
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports: ["1883:1883"]
+    environment: [OPERATOR_PASS, DEVICE_PASS]
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/mosquitto/config/acl:ro
+      - mqdata:/mosquitto/data
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mosquitto_passwd -c -b /mosquitto/data/passwd operator "$$OPERATOR_PASS" &&
+        mosquitto_passwd -b /mosquitto/data/passwd device "$$DEVICE_PASS" &&
+        chown mosquitto:mosquitto /mosquitto/data/passwd && chmod 0700 /mosquitto/data/passwd &&
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: [DOMAIN]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../dashboard:/srv:ro
+      - caddydata:/data
+    depends_on: [mosquitto]
+
+  twin:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    command: python simulator/device_sim.py --broker mosquitto --device sd-cloud --scenario tour
+    environment: { MQTT_USER: device, MQTT_PASS: "${DEVICE_PASS}" }
+    depends_on: [mosquitto]
+
+  fusion:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    command: python edge/fusion.py --broker mosquitto --device sd-cloud
+    environment: { MQTT_USER: operator, MQTT_PASS: "${OPERATOR_PASS}" }
+    depends_on: [mosquitto]
+
+volumes: { mqdata: {}, caddydata: {} }

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SentinelDrive — Console</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">◈</span> SentinelDrive <small id="devId">sd-001</small></div>
+  <div class="conn">
+    <span id="online" class="pill off">offline</span>
+    <span id="mode" class="pill">—</span>
+    <span id="fw" class="muted"></span>
+    <input id="brokerUrl" value="ws://localhost:9001" size="22">
+    <input id="deviceIn" value="sd-001" size="7">
+    <input id="userIn" placeholder="user" size="7" title="MQTT user (vide = lecture seule)">
+    <input id="passIn" type="password" placeholder="mot de passe" size="9">
+    <button id="connectBtn">Connecter</button>
+    <span id="brokerState" class="muted">…</span>
+  </div>
+</header>
+
+<main>
+  <!-- Row 1: risk + KPIs -->
+  <section class="card risk">
+    <h2>Indice de risque</h2>
+    <div class="gauge"><svg viewBox="0 0 120 70"><path d="M10 60 A50 50 0 0 1 110 60" class="track"/><path id="gaugeArc" d="M10 60 A50 50 0 0 1 110 60" class="arc"/></svg>
+      <div class="gval"><b id="riskScore">0</b><span id="riskLevel">LOW</span></div></div>
+    <p id="riskAdvice" class="muted">En attente des données…</p>
+    <div id="riskFactors" class="factors"></div>
+  </section>
+
+  <section class="card kpis">
+    <h2>Télémétrie en direct</h2>
+    <div class="grid">
+      <div class="kpi"><label>Vitesse</label><b id="k_speed">–</b><small>km/h</small></div>
+      <div class="kpi"><label>Accél.</label><b id="k_g">–</b><small>g</small></div>
+      <div class="kpi"><label>Temp. habitacle</label><b id="k_temp">–</b><small>°C</small></div>
+      <div class="kpi"><label>Humidité</label><b id="k_hum">–</b><small>%</small></div>
+      <div class="kpi"><label>CO</label><b id="k_co">–</b><small>ppm</small></div>
+      <div class="kpi"><label>Obstacle</label><b id="k_dist">–</b><small>cm</small></div>
+      <div class="kpi"><label>Luminosité</label><b id="k_lux">–</b><small>lux</small></div>
+      <div class="kpi"><label>Batterie</label><b id="k_batt">–</b><small>V</small></div>
+    </div>
+    <div class="flags" id="flags"></div>
+  </section>
+
+  <section class="card mapcard"><h2>Position GPS</h2><div id="map"></div></section>
+
+  <!-- Row 2: charts -->
+  <section class="card wide"><h2>Habitacle (temp °C / CO ppm)</h2><canvas id="chClimate" height="110"></canvas></section>
+  <section class="card wide"><h2>Dynamique (vitesse km/h / g)</h2><canvas id="chDyn" height="110"></canvas></section>
+
+  <!-- Row 3: vision -->
+  <section class="card vision">
+    <h2>Vision — conducteur</h2>
+    <img id="frame_driver" class="frame" alt="">
+    <div class="vgrid">
+      <div><label>PERCLOS</label><b id="v_perclos">–</b></div>
+      <div><label>Lacet</label><b id="v_yaw">–</b></div>
+      <div><label>Somnolent</label><b id="v_drowsy">–</b></div>
+      <div><label>Téléphone</label><b id="v_phone">–</b></div>
+      <div><label>Distrait</label><b id="v_distracted">–</b></div>
+      <div><label>FPS</label><b id="v_dfps">–</b></div>
+    </div>
+  </section>
+  <section class="card vision">
+    <h2>Vision — route</h2>
+    <img id="frame_road" class="frame" alt="">
+    <div class="vgrid">
+      <div><label>Objets</label><b id="v_nobj">–</b></div>
+      <div><label>Plus proche</label><b id="v_near">–</b></div>
+      <div><label>TTC</label><b id="v_ttc">–</b></div>
+      <div><label>Alerte FCW</label><b id="v_fcw">–</b></div>
+      <div><label>Écart voie</label><b id="v_lane">–</b></div>
+      <div><label>FPS</label><b id="v_rfps">–</b></div>
+    </div>
+  </section>
+  <section class="card events"><h2>Événements</h2><ul id="events"></ul></section>
+
+  <!-- Row 4: control -->
+  <section class="card ctrl">
+    <h2>Commandes à distance</h2>
+    <div class="btns">
+      <button data-cmd="locate">📍 Localiser</button>
+      <button data-cmd="buzzer" data-val="1500">🔔 Buzzer</button>
+      <button data-cmd="arm">🔒 Armer</button>
+      <button data-cmd="disarm">🔓 Désarmer</button>
+      <button data-cmd="fan" data-val="true">🌀 Ventil. ON</button>
+      <button data-cmd="fan" data-val="false">Ventil. OFF</button>
+      <button data-cmd="lights" data-val="true">💡 Feux ON</button>
+      <button data-cmd="lights" data-val="false">Feux OFF</button>
+      <button data-cmd="led" data-val="off">LED off</button>
+      <button data-cmd="snapshot">⟳ Snapshot</button>
+    </div>
+    <h3>Simulation (jumeau numérique)</h3>
+    <div class="btns small">
+      <button data-scn="drive">Conduite</button><button data-scn="harsh_brake">Freinage</button>
+      <button data-scn="park">Parking</button><button data-scn="hot_car">Enfant oublié</button>
+      <button data-scn="co_leak">Fuite CO</button><button data-scn="theft">Vol</button>
+      <button data-scn="crash">Accident</button>
+    </div>
+    <div class="ack muted" id="ack"></div>
+  </section>
+
+  <section class="card ai">
+    <h2>IA embarquée — YOLO nano</h2>
+    <p class="muted">Image stockée en Flash → détection → commande exécutée.</p>
+    <div class="row"><select id="aiFiles"></select><button id="aiList">↻</button><button id="aiRun" class="primary">Analyser</button></div>
+    <div id="aiResult" class="airesult"></div>
+  </section>
+
+  <section class="card cfg">
+    <h2>Configuration (NVS)</h2>
+    <form id="cfgForm"></form>
+    <div class="row"><button id="cfgGet">Relire</button><button id="cfgSave" class="primary">Enregistrer</button></div>
+  </section>
+
+  <section class="card wide2">
+    <h2>Historique (Flash)</h2>
+    <div class="row">
+      <select id="histRange"><option value="600">10 min</option><option value="3600" selected>1 h</option><option value="86400">24 h</option><option value="0">Tout</option></select>
+      <button id="histGet" class="primary">Récupérer</button><button id="histCsv">Exporter CSV</button>
+      <span id="histInfo" class="muted"></span>
+    </div>
+    <canvas id="chHist" height="90"></canvas>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

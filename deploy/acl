@@ -1,0 +1,8 @@
+# anonymous (no username): read-only view of every device
+topic read sentinel/#
+
+user operator
+topic readwrite sentinel/#
+
+user device
+topic readwrite sentinel/#
