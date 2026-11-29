@@ -556,6 +556,30 @@ Le circuit complet (ESP32-S3, MPU6050, DHT22, HC-SR04, PIR, potentiomètre en gu
 | Indice de risque publié par la fusion | ✅ | ✅ |
 | Certificat HTTPS Let's Encrypt valide | ✅ | |
 
+## 11.4 Qualité logicielle : tests automatisés et intégration continue
+
+Une suite de **60 tests `pytest`** (`tests/`) est exécutée à chaque `git push` par **GitHub Actions** (`.github/workflows/ci.yml`) :
+
+| Catégorie | Ce qui est vérifié |
+|---|---|
+| Tests unitaires | validation de la configuration (bornes, types, NaN, clés inconnues) ; priorité des commandes IA ; inférence ONNX sur les 4 images ; indice de risque (calme → LOW, somnolence + vitesse → HIGH, CRASH → alerte secours, plafond à 100, décroissance des événements, anti-rebond des actions) |
+| Contrat (anti-dérive) | mêmes bornes de configuration dans le firmware, le jumeau et Wokwi ; mêmes topics et actions partout ; table classe → commande identique entre `ai_cmd.cpp` et `command_ai.py` ; toute donnée MQTT affichée par le tableau de bord est échappée |
+| Intégration (broker réel) | jumeau + fusion lancés comme processus : télémétrie, risque, commandes et `ack`, `config/set` (valeur invalide rejetée, valeur valide appliquée), historique par paquets, `ai/infer` → STOP, refus d'un chemin `../` |
+
+Le pipeline CI comporte trois jobs :
+
+1. lint (`ruff`) + tests avec un Mosquitto lancé dans le runner ;
+2. **compilation du firmware ESP-IDF v5.4.1 pour l'ESP32-S3** ;
+3. validation et construction de la pile cloud (Compose + Caddy).
+
+**Durcissement de sécurité** issu de la revue de code :
+
+- échappement HTML de toutes les données MQTT dans le tableau de bord (anti-XSS) ;
+- bibliothèques JavaScript hébergées localement et figées ;
+- en-têtes CSP, HSTS et X-Frame-Options ;
+- côté firmware : `ack` construits avec cJSON (pas d'injection JSON), noms de fichiers et `req_id` limités à `[A-Za-z0-9._-]`, vérification des allocations et des lectures, bornage de `limit` ;
+- bornes de configuration identiques sur les trois implémentations.
+
 ---
 
 # 12. Déploiement cloud sur AWS
@@ -594,6 +618,7 @@ flowchart LR
 |---|---|---|
 | Avertissement `format-truncation` traité comme erreur (build IDF) | `snprintf` vers un tampon jugé trop petit par GCC | tampon de 768 octets + `-Wno-format-truncation` ciblé sur `main` |
 | Wi-Fi bloqué dans Wokwi | table de partitions personnalisée incompatible avec la simulation | partitions par défaut et historique en anneau NVS |
+| Revue de code : XSS possible dans le tableau de bord, `telemetry_s = 0` accepté par le jumeau | données MQTT insérées sans échappement ; pas de bornes côté jumeau | `esc()` systématique + test automatique ; bornes partagées (`CONFIG_LIMITS`) |
 | Commandes MQTT perdues, déconnexions (Wokwi) | ArduinoJson en mode *zero-copy* sur le tampon de PubSubClient, écrasé par la première publication dans le callback | `deserializeJson(doc, (const char*)payload, len)` pour forcer la copie |
 | Simulation Wokwi qui « gèle » | Chrome ralentit l'onglet quand la fenêtre est masquée, donc keep-alive dépassé et LWT déclenché | fenêtre au premier plan, surveillance de l'indicateur de vitesse de simulation |
 | Détection de voie inopérante sur la vidéo de démo | ROI trop étroite | ROI élargie, lignes de démo ajustées |

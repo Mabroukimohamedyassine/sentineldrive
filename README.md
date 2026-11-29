@@ -1,5 +1,7 @@
 # SentinelDrive — Smart Vehicle Safety & Telematics Unit (ESP32-S3)
 
+[![CI](https://github.com/Mabroukimohamedyassine/sentineldrive/actions/workflows/ci.yml/badge.svg)](https://github.com/Mabroukimohamedyassine/sentineldrive/actions/workflows/ci.yml)
+
 Mini-projet RT3 Smart Devices 2026-27. **Start with [PLAN.md](PLAN.md)** (architecture, decisions, status).
 
 **Authors (INSAT RT3, 2026-27):** Mohamed Yassine Mabrouki · Talel Boussetta · Yosr Dhouib · Rayen Bchir
@@ -36,3 +38,10 @@ Anonymous MQTT clients are read-only; `operator` (dashboard/fusion) and `device`
 cd deploy && ./aws.sh up      # prints the URL; passwords saved to deploy/.env.cloud (git-ignored)
 ./aws.sh down                 # deletes everything
 ```
+
+## Tests & CI
+```bash
+docker compose -f broker/docker-compose.yml up -d      # integration tests need a local broker
+pip install -r requirements-ci.txt && pytest            # 60 tests: units, contract drift, live MQTT
+```
+GitHub Actions runs lint + tests (with Mosquitto), the ESP-IDF firmware build and the cloud-stack build on every push.
