@@ -172,10 +172,19 @@ Legend: [x] done & verified · [~] written, not verified · [ ] todo
   * Use the dashboard in the in-app browser, not a Chrome tab (switching tabs pauses Wokwi). HiveMQ public broker was flaky for inbound in this setup; EMQX works.
 
 ### Phase 5 — Report
-- [~] docs/rapport/rapport.md skeleton with 4 Mermaid diagrams — TODO: write prose (FR), screenshots, real current measurements, ESP-IDF install steps with captures
+- [x] full French report `docs/rapport/rapport.md` → `rapport.pdf` (29 p., 10 Mermaid diagrams, screenshots). Rebuild: `python docs/rapport/build_pdf.py` (needs `markdown` + Chrome; Mermaid from CDN).
+  Authors: Mohamed Yassine Mabrouki, Talel Boussetta, Yosr Dhouib, Rayen Bchir.
+- [ ] after real-board test: fill measured currents in §7.2 and remove the "à confirmer" note; add Echo test result.
+
+### Phase 6 — Cloud (AWS) + GitHub
+- [x] public repo https://github.com/Mabroukimohamedyassine/sentineldrive
+- [x] `deploy/`: EC2 t3.micro eu-north-1, Docker Compose (Caddy auto-HTTPS on <ip>.sslip.io, Mosquitto with password_file+ACL — anonymous read-only, twin `sd-cloud`, fusion). AI in cloud = ONNX Runtime (`vision/models/yolo11n.onnx`, same results as torch).
+  Live: https://51-20-54-223.sslip.io/?device=sd-cloud (IP changes if the instance is stopped/recreated). Verified: HTTPS cert, TCP 1883 + WSS 443, ACL, cmd/ack, ai/infer STOP 0.948, risk.
+  `deploy/aws.sh up|down` (Git Bash OK). Passwords + SSH key live only in the user's local `deploy/.env.cloud` / `deploy/sentineldrive.pem` (git-ignored).
 
 ### Log
 - 2026-11-29 — Project planned; plan written.
 - 2026-11-29 — Phase 1+2 built & verified (twin, fusion, YOLO command twin, road CV, driver CV, Alexa bridge). torch is CPU-only (`pip install torch --index-url https://download.pytorch.org/whl/cu128` for GPU). Next: firmware.
 - 2026-11-29 — Firmware written & builds in Docker; Wokwi twin written (untested); README, run_demo.ps1, docs/hardware.md, report skeleton. Remaining: Wokwi run, real board, webcam calibration of driver_cv, real Echo test, report prose. Stretch ideas in §7.
 - 2026-11-29 — Wokwi twin verified end-to-end in Chrome on broker.emqx.io (see Phase 4 gotchas: zero-copy JSON bug fixed, NVS history, Chrome throttling). Next: report prose (Phase 5), then real board.
+- 2026-11-29 — Pushed to GitHub (public), deployed on AWS EC2 (verified end-to-end), full FR report + PDF written. Remaining: real board + current measurements, Echo test.

@@ -10,3 +10,4 @@ firmware/managed_components/
 .claude/settings.local.json
 deploy/.env.cloud
 deploy/.userdata.rendered
+docs/rapport/rapport.html
