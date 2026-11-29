@@ -6,6 +6,9 @@ dnf install -y docker git
 mkdir -p /usr/local/lib/docker/cli-plugins
 curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64" -o /usr/local/lib/docker/cli-plugins/docker-compose
 chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+BX=$(curl -fsSL https://api.github.com/repos/docker/buildx/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4)
+curl -fsSL "https://github.com/docker/buildx/releases/download/$BX/buildx-$BX.linux-amd64" -o /usr/local/lib/docker/cli-plugins/docker-buildx
+chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx            # compose build needs buildx >= 0.17
 systemctl enable --now docker
 git clone --depth 1 __REPO__ /opt/sentineldrive
 cd /opt/sentineldrive/deploy

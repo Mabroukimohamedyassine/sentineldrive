@@ -3,6 +3,7 @@
 #   ./aws.sh up        → prints dashboard URL + generated MQTT passwords (saved to deploy/.env.cloud, git-ignored)
 #   ./aws.sh down      → terminates the instance and deletes the security group + key pair
 set -euo pipefail
+export MSYS_NO_PATHCONV=1   # Git Bash on Windows: do not rewrite /aws/... paths
 REGION=${REGION:-eu-north-1}; NAME=sentineldrive; REPO=${REPO:-https://github.com/Mabroukimohamedyassine/sentineldrive.git}
 cd "$(dirname "$0")"
 aws() { command aws --region "$REGION" "$@"; }
@@ -20,12 +21,12 @@ for p in 80 443 1883; do aws ec2 authorize-security-group-ingress --group-id $SG
 MYIP=$(curl -s https://checkip.amazonaws.com)
 aws ec2 authorize-security-group-ingress --group-id $SG --protocol tcp --port 22 --cidr "$MYIP/32" >/dev/null
 aws ec2 create-key-pair --key-name $NAME --query KeyMaterial --output text > $NAME.pem; chmod 600 $NAME.pem
-sed -e "s|__OPERATOR_PASS__|$OP|; s|__DEVICE_PASS__|$DEV|; s|__REPO__|$REPO|" user-data.sh > /tmp/sd-userdata.sh
+sed -e "s|__OPERATOR_PASS__|$OP|; s|__DEVICE_PASS__|$DEV|; s|__REPO__|$REPO|" user-data.sh > .userdata.rendered
 ID=$(aws ec2 run-instances --image-id $AMI --instance-type t3.micro --key-name $NAME --security-group-ids $SG \
-  --user-data file:///tmp/sd-userdata.sh --metadata-options HttpTokens=required \
+  --user-data file://.userdata.rendered --metadata-options HttpTokens=required \
   --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=12,VolumeType=gp3}' \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" --query 'Instances[0].InstanceId' --output text)
-rm /tmp/sd-userdata.sh
+rm -f .userdata.rendered
 aws ec2 wait instance-running --instance-ids $ID
 IP=$(aws ec2 describe-instances --instance-ids $ID --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
 HOST="${IP//./-}.sslip.io"
