@@ -6,7 +6,7 @@
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
 		# all JS/CSS is self-hosted (dashboard/vendor); only OSM tiles and the same-origin WebSocket are external
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' wss:; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' wss:; worker-src 'self' blob:; frame-ancestors 'none'"
 		-Server
 	}
 	handle /mqtt* {

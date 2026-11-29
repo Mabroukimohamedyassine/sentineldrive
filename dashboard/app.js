@@ -59,7 +59,7 @@ function send(sfx, obj) {
   if (!$("userIn").value.trim() && location.protocol === "https:" && !["config/get", "ai/list"].includes(sfx))
     $("ack").textContent = "lecture seule — saisissez user / mot de passe pour commander";
 }
-function cmd(action, value) { const r = rid(); send("cmd", { req_id: r, action, value }); $("ack").textContent = `→ ${action} ${value ?? ""}`; }
+function cmd(action, value) { $("ack").textContent = `→ ${action} ${value ?? ""}`; send("cmd", { req_id: rid(), action, value }); }
 
 // every value coming from MQTT is untrusted (any publisher on the broker) → escape before innerHTML
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
