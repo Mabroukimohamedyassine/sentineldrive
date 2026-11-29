@@ -80,14 +80,25 @@ const char *ai_infer_file(const char *file, const char *req_id, char *out, size_
 #if SD_HAVE_AI
     FILE *f = fopen(path, "rb");
     if (!f) { snprintf(out, len, "{\"req_id\":\"%s\",\"file\":\"%s\",\"detections\":[],\"command\":\"NONE\",\"executed\":false,\"error\":\"file not found\"}", req_id ? req_id : "", file); return "NONE"; }
-    struct stat st; stat(path, &st);
-    uint8_t *jpg = (uint8_t *)heap_caps_malloc(st.st_size, MALLOC_CAP_SPIRAM);
-    fread(jpg, 1, st.st_size, f); fclose(f);
+    struct stat st;
+    uint8_t *jpg = nullptr;
+    if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > 512 * 1024 ||
+        !(jpg = (uint8_t *)heap_caps_malloc(st.st_size, MALLOC_CAP_SPIRAM)) || fread(jpg, 1, st.st_size, f) != (size_t)st.st_size) {
+        fclose(f); heap_caps_free(jpg);
+        snprintf(out, len, "{\"req_id\":\"%s\",\"file\":\"%s\",\"detections\":[],\"command\":\"NONE\",\"executed\":false,\"error\":\"cannot read image\"}", req_id ? req_id : "", file);
+        return "NONE";
+    }
+    fclose(f);
 
     power_ai_boost(true);                                   // lock CPU at 240 MHz during inference
     dl::image::jpeg_img_t jpeg = {.data = jpg, .data_len = (size_t)st.st_size};
     dl::image::img_t img = dl::image::sw_decode_jpeg(jpeg, dl::image::DL_IMAGE_PIX_TYPE_RGB888);
     heap_caps_free(jpg);
+    if (!img.data) {
+        power_ai_boost(false);
+        snprintf(out, len, "{\"req_id\":\"%s\",\"file\":\"%s\",\"detections\":[],\"command\":\"NONE\",\"executed\":false,\"error\":\"JPEG decode failed\"}", req_id ? req_id : "", file);
+        return "NONE";
+    }
     if (!s_det) s_det = new COCODetect();                   // loads int8 YOLO11n from flash once
     auto &results = s_det->run(img);
     power_ai_boost(false);

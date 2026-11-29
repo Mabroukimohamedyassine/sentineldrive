@@ -3,6 +3,39 @@ import argparse, json, os, time, uuid
 import paho.mqtt.client as mqtt
 
 
+# Valid ranges for numeric config keys — identical to CFG_NUM(...) in firmware/main/net.c
+CONFIG_LIMITS = {
+    "telemetry_s": (1, 3600), "idle_telemetry_s": (5, 3600), "park_wake_s": (30, 86400),
+    "crash_g": (1.5, 16), "brake_g": (0.2, 2), "co_ppm_max": (5, 1000), "heat_c": (20, 60),
+    "park_cm": (5, 300), "auto_lights_lux": (0, 2000), "ai_min_score": (0.05, 0.99),
+}
+CONFIG_STRINGS = {"wifi_ssid": 32, "wifi_pass": 64, "mqtt_uri": 128}   # max lengths (firmware char buffers)
+
+
+def validate_config(update: dict, current: dict):
+    """Return (accepted, rejected_keys). Unknown keys, wrong types, NaN and out-of-range values are rejected."""
+    ok, bad = {}, []
+    for k, v in update.items():
+        if k == "req_id":
+            continue
+        if k in CONFIG_LIMITS:
+            lo, hi = CONFIG_LIMITS[k]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or not lo <= v <= hi:
+                bad.append(k); continue
+            ok[k] = type(current.get(k, v))(v)
+        elif k in CONFIG_STRINGS:
+            if not isinstance(v, str) or len(v) > CONFIG_STRINGS[k]:
+                bad.append(k); continue
+            ok[k] = v
+        elif k == "deep_sleep_enabled":
+            if not isinstance(v, bool):
+                bad.append(k); continue
+            ok[k] = v
+        else:
+            bad.append(k)
+    return ok, bad
+
+
 def base_args(desc: str) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=desc)
     p.add_argument("--broker", default="localhost")

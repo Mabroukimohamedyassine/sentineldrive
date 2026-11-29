@@ -52,11 +52,19 @@ function connect() {
   });
 }
 const rid = () => Math.random().toString(36).slice(2, 9);
-function send(sfx, obj) { if (client) client.publish(root + sfx, JSON.stringify(obj), { qos: 1 }); }
+function send(sfx, obj) {
+  if (!client || !client.connected) { $("ack").textContent = "✗ broker non connecté"; return; }
+  client.publish(root + sfx, JSON.stringify(obj), { qos: 1 });
+  // a broker with ACLs silently drops writes from anonymous clients (MQTT 3.1.1) → tell the user why nothing happens
+  if (!$("userIn").value.trim() && location.protocol === "https:" && !["config/get", "ai/list"].includes(sfx))
+    $("ack").textContent = "lecture seule — saisissez user / mot de passe pour commander";
+}
 function cmd(action, value) { const r = rid(); send("cmd", { req_id: r, action, value }); $("ack").textContent = `→ ${action} ${value ?? ""}`; }
 
-const fmt = (v, d = 1) => (v === undefined || v === null ? "–" : Number(v).toFixed(d));
-const t2s = (ts) => new Date(ts * 1000).toLocaleTimeString();
+// every value coming from MQTT is untrusted (any publisher on the broker) → escape before innerHTML
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = (v, d = 1) => (v === undefined || v === null || !isFinite(v) ? "–" : Number(v).toFixed(d));
+const t2s = (ts) => (isFinite(ts) && ts > 0 ? new Date(ts * 1000).toLocaleTimeString() : "–");
 
 const handlers = {
   status(d) {
@@ -71,30 +79,30 @@ const handlers = {
     set("k_speed", d.speed_kmh, 0); set("k_g", d.g, 2, d.g > (c.crash_g || 3)); set("k_temp", d.temp, 1, d.temp > (c.heat_c || 35));
     set("k_hum", d.hum, 0); set("k_co", d.co_ppm, 0, d.co_ppm > (c.co_ppm_max || 35)); set("k_dist", d.dist_cm, 0, d.dist_cm < (c.park_cm || 40));
     set("k_lux", d.lux, 0); set("k_batt", d.batt_v, 2, d.batt_v < 11.6);
-    $("mode").textContent = d.power_mode;
-    $("flags").innerHTML = ["engine", "occupancy", "armed", "pir", "fan", "lights", "buzzer"].map((k) => `<span class="${d[k] ? "on" : ""}">${k}</span>`).join("") + `<span>LED: ${d.led || "off"}</span>`;
+    if (d.power_mode) $("mode").textContent = d.power_mode;
+    $("flags").innerHTML = ["engine", "occupancy", "armed", "pir", "fan", "lights", "buzzer"].map((k) => `<span class="${d[k] ? "on" : ""}">${esc(k)}</span>`).join("") + `<span>LED: ${esc(d.led || "off")}</span>`;
     const lbl = t2s(d.ts);
     push(chClimate, lbl, [d.temp, d.co_ppm]); push(chDyn, lbl, [d.speed_kmh, d.g]);
     if (d.lat) { car.setLatLng([d.lat, d.lon]); trail.addLatLng([d.lat, d.lon]); if (trail.getLatLngs().length > 400) trail.getLatLngs().shift(); }
   },
   event(d) {
-    const li = document.createElement("li"); li.className = "s" + (d.severity || 1);
-    li.innerHTML = `<b>${d.type}</b> — ${d.msg || ""}<small>${t2s(d.ts)} · ${d.source || "device"}</small>`;
+    const li = document.createElement("li"); li.className = "s" + Math.min(3, Math.max(1, parseInt(d.severity) || 1));
+    li.innerHTML = `<b>${esc(d.type)}</b> — ${esc(d.msg)}<small>${t2s(d.ts)} · ${esc(d.source || "device")}</small>`;
     $("events").prepend(li); while ($("events").children.length > 60) $("events").lastChild.remove();
   },
   risk(d) {
-    const s = Math.round(d.score); $("riskScore").textContent = s; $("riskLevel").textContent = d.level;
+    const s = Math.round(Number(d.score) || 0); $("riskScore").textContent = s; $("riskLevel").textContent = d.level;
     const col = s >= 70 ? "var(--bad)" : s >= 40 ? "var(--warn)" : "var(--ok)";
     const arc = $("gaugeArc"); arc.style.strokeDashoffset = 157 * (1 - Math.min(s, 100) / 100); arc.style.stroke = col;
     $("riskAdvice").textContent = d.advice || "";
-    $("riskFactors").innerHTML = Object.entries(d.factors || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${k} +${Math.round(v)}</span>`).join("");
+    $("riskFactors").innerHTML = Object.entries(d.factors || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${esc(k)} +${Math.round(v)}</span>`).join("");
   },
   "config/state"(d) { cfg = d; renderCfg(d); },
-  ack(d) { $("ack").textContent = `${d.ok ? "✓" : "✗"} ${d.msg || ""}`; },
-  "ai/files"(d) { $("aiFiles").innerHTML = (d.files || []).map((f) => `<option>${f}</option>`).join(""); },
+  ack(d) { $("ack").textContent = `${d.ok ? "✓" : "✗"} ${d.msg || ""}`; $("ack").className = d.ok ? "ok" : "bad"; },
+  "ai/files"(d) { $("aiFiles").innerHTML = (d.files || []).map((f) => `<option>${esc(f)}</option>`).join(""); },
   "ai/result"(d) {
-    const det = (d.detections || []).map((x) => `${x.cls} ${(x.score * 100).toFixed(0)}%`).join(", ") || "aucune détection";
-    $("aiResult").innerHTML = `<div class="cmd">${d.command}</div><div>${d.file} · ${det}</div><div class="muted">${d.executed ? "commande exécutée" : "non exécutée"} · ${d.latency_ms ?? "?"} ms${d.error ? " · " + d.error : ""}</div>`;
+    const det = (d.detections || []).map((x) => `${esc(x.cls)} ${fmt(x.score * 100, 0)}%`).join(", ") || "aucune détection";
+    $("aiResult").innerHTML = `<div class="cmd">${esc(d.command)}</div><div>${esc(d.file)} · ${det}</div><div class="muted">${d.executed ? "commande exécutée" : "non exécutée"} · ${esc(d.latency_ms ?? "?")} ms${d.error ? " · " + esc(d.error) : ""}</div>`;
   },
   "history/data"(d) {
     if (d.chunk === 0) histRows = []; histCols = d.cols || histCols; histRows.push(...(d.rows || []));
@@ -110,7 +118,10 @@ const handlers = {
     $("v_ttc").textContent = near && near.ttc_s ? fmt(near.ttc_s, 1) + " s" : "–";
     flag("v_fcw", d.fcw); $("v_lane").textContent = d.lane_offset == null ? "–" : fmt(d.lane_offset, 2); $("v_rfps").textContent = fmt(d.fps, 0);
   },
-  "vision/frame"(d) { const img = $("frame_" + d.src); if (img) img.src = "data:image/jpeg;base64," + d.jpg_b64; },
+  "vision/frame"(d) {
+    const img = ["road", "driver"].includes(d.src) && $("frame_" + d.src);
+    if (img && /^[A-Za-z0-9+/=]+$/.test(d.jpg_b64 || "")) img.src = "data:image/jpeg;base64," + d.jpg_b64;
+  },
 };
 function flag(id, v) { $(id).textContent = v ? "OUI" : "non"; $(id).className = v ? "bad" : "ok"; }
 
@@ -121,7 +132,7 @@ function renderCfg(c) {
   const fields = { ...c, wifi_pass: "" };
   for (const [k, v] of Object.entries(fields)) {
     const isBool = typeof v === "boolean";
-    f.insertAdjacentHTML("beforeend", `<label>${k}<input name="${k}" ${isBool ? `type="checkbox" ${v ? "checked" : ""}` : `value="${v}" ${k === "wifi_pass" ? 'type="password" placeholder="(inchangé)"' : ""}`}></label>`);
+    f.insertAdjacentHTML("beforeend", `<label>${esc(k)}<input name="${esc(k)}" ${isBool ? `type="checkbox" ${v ? "checked" : ""}` : `value="${esc(v)}" ${k === "wifi_pass" ? 'type="password" placeholder="(inchangé)"' : ""}`}></label>`);
   }
 }
 $("cfgSave").onclick = () => {

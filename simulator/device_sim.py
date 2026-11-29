@@ -10,10 +10,10 @@ import csv, json, math, os, random, sys, threading, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "edge"))
-from common import Bus, base_args, now  # noqa: E402
+from common import Bus, base_args, now, validate_config  # noqa: E402
 
 FW = "1.0.0-twin"
-FLASH = Path(__file__).resolve().parent / "flash"       # emulated flash partitions
+FLASH = Path(os.environ.get("SENTINEL_FLASH_DIR", Path(__file__).resolve().parent / "flash"))   # emulated flash partitions
 NVS = FLASH / "nvs.json"
 HIST = FLASH / "hist.csv"
 HIST_MAX = 2000
@@ -82,19 +82,8 @@ class Twin:
         self.bus.pub("config/state", pub, qos=1, retain=True)
 
     def on_cfg_set(self, d, _):
-        bad = []
-        for k, v in d.items():
-            if k == "req_id":
-                continue
-            if k == "wifi_pass" or k in DEFAULT_CFG:
-                if k in DEFAULT_CFG and isinstance(DEFAULT_CFG[k], (int, float)) and not isinstance(DEFAULT_CFG[k], bool):
-                    try:
-                        v = type(DEFAULT_CFG[k])(v)
-                    except (TypeError, ValueError):
-                        bad.append(k); continue
-                self.cfg[k] = v
-            else:
-                bad.append(k)
+        ok, bad = validate_config(d, self.cfg)       # same ranges as the firmware (edge/common.py)
+        self.cfg.update(ok)
         NVS.write_text(json.dumps(self.cfg, indent=1))           # "nvs_commit"
         self.on_cfg_get({}, "")
         self.bus.pub("ack", {"req_id": d.get("req_id"), "ok": not bad, "msg": f"rejected: {bad}" if bad else "saved to NVS"}, qos=1)
@@ -106,7 +95,7 @@ class Twin:
             s["buzzer"] = bool(v)
             if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 1:
                 threading.Timer(v / 1000, lambda: s.update(buzzer=False)).start()
-        elif a == "led": s["led"] = v or "off"
+        elif a == "led": s["led"] = v if v in ("red", "green", "blue", "yellow") else "off"
         elif a == "fan": s["fan"] = bool(v)
         elif a == "lights": s["lights"] = bool(v)
         elif a == "arm": s["armed"] = True; s["power_mode"] = "ARMED"
@@ -122,7 +111,8 @@ class Twin:
         print(f"[cmd] {a}={v} -> {ok}")
 
     def on_hist(self, d, _):
-        frm, to, lim = d.get("from", 0), d.get("to", 1e12), int(d.get("limit", 500))
+        frm, to = float(d.get("from", 0)), float(d.get("to", 1e12))
+        lim = max(1, min(5000, int(d.get("limit", 500))))     # 0 / negative would otherwise mean "everything"
         rows = []
         for path in (FLASH / "hist.old", HIST):
             if path.exists():

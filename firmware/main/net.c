@@ -1,3 +1,4 @@
+#include <ctype.h>
 // Connectivity: Wi-Fi STA (modem sleep), SNTP, MQTT client (esp-mqtt) + command dispatcher.
 // Topics & payloads: docs/mqtt-contract.md
 #include <stdio.h>
@@ -76,9 +77,22 @@ void net_publish_telemetry(void) {
     net_pub("telemetry", b, 0, false);
 }
 
+// req_id comes from the network: build JSON with cJSON so quotes/backslashes are escaped (no JSON injection)
 static void ack(const char *req_id, bool ok, const char *msg) {
-    char b[200]; snprintf(b, sizeof(b), "{\"req_id\":\"%s\",\"ok\":%s,\"msg\":\"%s\"}", req_id ? req_id : "", ok ? "true" : "false", msg);
-    net_pub("ack", b, 1, false);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "req_id", req_id ? req_id : "");
+    cJSON_AddBoolToObject(o, "ok", ok);
+    cJSON_AddStringToObject(o, "msg", msg ? msg : "");
+    char *s = cJSON_PrintUnformatted(o);
+    if (s) { net_pub("ack", s, 1, false); free(s); }
+    cJSON_Delete(o);
+}
+
+// identifiers echoed inside hand-built JSON (file names, req_id for ai/result) must be [A-Za-z0-9._-]
+static bool safe_ident(const char *s, size_t max) {
+    if (!s || !*s || strlen(s) > max) return false;
+    for (; *s; s++) if (!isalnum((unsigned char)*s) && *s != '.' && *s != '_' && *s != '-') return false;
+    return true;
 }
 
 // ------------------------------------------------------------ handlers
@@ -139,6 +153,7 @@ static bool hist_row_cb(const char *row, void *ctx) {
     hist_ctx_t *h = ctx;
     // CSV row → JSON array: numbers stay numbers, last column (mode) quoted
     char buf[200]; const char *lastc = strrchr(row, ',');
+    if (!lastc) return true;                                      // corrupt line (power loss mid-write): skip
     snprintf(buf, sizeof(buf), "[%.*s,\"%s\"]", (int)(lastc - row), row, lastc + 1);
     cJSON_AddItemToArray(h->rows, cJSON_CreateRaw(buf));
     if (++h->n >= 100) hist_flush(h, false);
@@ -148,7 +163,7 @@ static void handle_history(cJSON *j) {
     cJSON *f = cJSON_GetObjectItem(j, "from"), *t = cJSON_GetObjectItem(j, "to"), *l = cJSON_GetObjectItem(j, "limit");
     hist_ctx_t h = {.rows = cJSON_CreateArray(), .rid = cJSON_GetStringValue(cJSON_GetObjectItem(j, "req_id"))};
     hist_query(cJSON_IsNumber(f) ? f->valuedouble : 0, cJSON_IsNumber(t) ? t->valuedouble : 4e9,
-               cJSON_IsNumber(l) ? l->valueint : 500, hist_row_cb, &h);
+               cJSON_IsNumber(l) ? (l->valueint < 1 ? 1 : l->valueint > 5000 ? 5000 : l->valueint) : 500, hist_row_cb, &h);
     hist_flush(&h, true);
     cJSON_Delete(h.rows);
 }
@@ -163,8 +178,10 @@ static void handle_ai_list(void) {
 static void handle_ai(cJSON *j) {
     const char *file = cJSON_GetStringValue(cJSON_GetObjectItem(j, "file"));
     const char *rid = cJSON_GetStringValue(cJSON_GetObjectItem(j, "req_id"));
-    if (!file || strchr(file, '/') || strstr(file, "..")) { ack(rid, false, "bad file name"); return; }
+    if (!safe_ident(file, 40) || strstr(file, "..")) { ack(rid, false, "bad file name"); return; }
+    if (rid && !safe_ident(rid, 32)) rid = NULL;
     char *out = heap_caps_malloc(1024, MALLOC_CAP_DEFAULT);
+    if (!out) { ack(rid, false, "out of memory"); return; }
     const char *cmd = ai_infer_file(file, rid, out, 1024);
     net_pub("ai/result", out, 1, false);
     char m[96]; snprintf(m, sizeof(m), "%s -> %s", file, cmd);

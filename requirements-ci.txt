@@ -1,0 +1,7 @@
+# light deps for CI / cloud (no torch): AI runs through onnxruntime
+paho-mqtt>=2.0
+numpy
+onnxruntime
+opencv-python-headless
+pytest
+ruff

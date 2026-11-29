@@ -69,19 +69,23 @@ void onMsg(char *topic, byte *payload, unsigned len) {
   String t = String(topic).substring(root.length()); Serial.printf("[mqtt] rx %s (%u B)\n", t.c_str(), len); JsonDocument in; deserializeJson(in, (const char *)payload, len);   // const → ArduinoJson copies (payload buffer is reused by publish)
   if (t == "cmd") {
     String a = in["action"] | ""; JsonVariant v = in["value"]; bool on = v.is<bool>() ? v.as<bool>() : (v.as<float>() > 0);
-    if (a == "buzzer") buzzer(on, v.is<int>() && v.as<int>() > 1 ? v.as<int>() : 0); else if (a == "led") setLed(v | "off");
+    if (a == "buzzer") buzzer(on, v.is<int>() && v.as<int>() > 1 ? v.as<int>() : 0); else if (a == "led") { String c = v | "off"; if (c != "red" && c != "green" && c != "blue" && c != "yellow") c = "off"; setLed(c); }
     else if (a == "fan") fan(on); else if (a == "lights") lights(on); else if (a == "arm") armed = true; else if (a == "disarm") { armed = false; buzzer(false); }
     else if (a == "locate") { buzzer(true, 5000); lights(true); } else if (a == "snapshot") {} else { ack(in, false, "unknown action"); return; }
     ack(in, true, a.c_str());
   } else if (t == "config/set") {
-    for (JsonPair kv : in.as<JsonObject>()) {
-      String k = kv.key().c_str(); float v = kv.value().as<float>();
-      if (k == "telemetry_s") cfg.telemetry_s = v; else if (k == "idle_telemetry_s") cfg.idle_telemetry_s = v; else if (k == "park_wake_s") cfg.park_wake_s = v;
-      else if (k == "crash_g") cfg.crash_g = v; else if (k == "brake_g") cfg.brake_g = v; else if (k == "co_ppm_max") cfg.co_ppm_max = v;
-      else if (k == "heat_c") cfg.heat_c = v; else if (k == "park_cm") cfg.park_cm = v; else if (k == "auto_lights_lux") cfg.auto_lights_lux = v;
-      else if (k == "ai_min_score") cfg.ai_min_score = v; else if (k == "deep_sleep_enabled") cfg.deep_sleep_enabled = kv.value().as<bool>();
-    }
-    Serial.println("[cfg] saving"); saveCfg(); Serial.println("[cfg] saved to NVS"); pubCfg(); ack(in, true, "saved to NVS");
+    int bad = 0;   // same ranges as firmware/main/net.c CFG_NUM and edge/common.py CONFIG_LIMITS
+    auto num = [&](const char *k, auto &field, float lo, float hi) {
+      JsonVariant x = in[k]; if (x.isNull()) return;
+      if (!x.is<float>() || x.is<bool>() || isnan(x.as<float>()) || x.as<float>() < lo || x.as<float>() > hi) { bad++; return; }
+      field = x.as<float>();
+    };
+    num("telemetry_s", cfg.telemetry_s, 1, 3600); num("idle_telemetry_s", cfg.idle_telemetry_s, 5, 3600); num("park_wake_s", cfg.park_wake_s, 30, 86400);
+    num("crash_g", cfg.crash_g, 1.5, 16); num("brake_g", cfg.brake_g, 0.2, 2); num("co_ppm_max", cfg.co_ppm_max, 5, 1000);
+    num("heat_c", cfg.heat_c, 20, 60); num("park_cm", cfg.park_cm, 5, 300); num("auto_lights_lux", cfg.auto_lights_lux, 0, 2000);
+    num("ai_min_score", cfg.ai_min_score, 0.05, 0.99);
+    if (in["deep_sleep_enabled"].is<bool>()) cfg.deep_sleep_enabled = in["deep_sleep_enabled"].as<bool>();
+    saveCfg(); pubCfg(); ack(in, !bad, bad ? "some values out of range" : "saved to NVS");
   } else if (t == "config/get") pubCfg();
   else if (t == "history/get") {
     JsonDocument d; d["req_id"] = in["req_id"]; d["chunk"] = 0; d["last"] = true;

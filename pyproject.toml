@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E9", "F", "B", "S"]
+# S101 asserts (tests) · S311 random for simulation · S603/S607 subprocess in tests · S104 bind-all (Alexa SSDP) · S310 localhost selftest
+ignore = ["S101", "S311", "S603", "S607", "S104", "S310", "E741"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

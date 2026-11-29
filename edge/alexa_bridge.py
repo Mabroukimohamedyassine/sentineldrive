@@ -9,7 +9,7 @@ account, no cloud skill. "Alexa, turn on car alarm" → SOAP SetBinaryState → 
 The PC must be on the same Wi-Fi/LAN as the Echo and Windows firewall must allow UDP 1900 + TCP 52000-52010.
 Fallback if your Echo generation ignores WeMo devices: Sinric Pro / Node-RED (see docs/rapport, Alexa section).
 """
-import json, re, socket, struct, threading, uuid
+import re, socket, struct, threading, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from common import Bus, base_args
 

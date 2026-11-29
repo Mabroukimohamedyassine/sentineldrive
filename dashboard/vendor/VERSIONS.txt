@@ -1,0 +1,1 @@
+mqtt.js 5.16.1, Chart.js 4.6.2, Leaflet 1.9.4 — vendored (pinned) copies, MIT/BSD licensed.
