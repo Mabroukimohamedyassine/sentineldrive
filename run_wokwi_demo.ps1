@@ -13,6 +13,7 @@ $logs = Join-Path $env:TEMP "sentineldrive"; New-Item -ItemType Directory -Force
 $busy = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
 if ($busy) { Write-Host "Port 8080 is already used (PID $($busy[0].OwningProcess)). Close that program, or the old demo window, and retry." -ForegroundColor Red; exit 1 }
 
+$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"   # logs in UTF-8 (a "→" must not crash a handler)
 $parts = @(
   @{ Name = "fusion"; Color = "Yellow";   Args = "-u edge/fusion.py --broker $Broker --device $Device" },
   @{ Name = "ai";     Color = "Cyan";     Args = "-u edge/ai_edge.py --broker $Broker --device $Device" },
@@ -36,7 +37,7 @@ try {
     foreach ($p in $parts) {
       foreach ($f in @($p.Out, $p.Err)) {
         if (-not (Test-Path $f)) { continue }
-        $lines = @(Get-Content $f -ErrorAction SilentlyContinue)
+        $lines = @(Get-Content $f -Encoding UTF8 -ErrorAction SilentlyContinue)
         for ($i = $p.Seen[$f]; $i -lt $lines.Count; $i++) {
           $l = $lines[$i]
           if ($p.Name -eq "web" -and $l -match '"GET ') { continue }   # page loads are noise

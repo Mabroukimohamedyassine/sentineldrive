@@ -1,0 +1,13 @@
+flowchart TD
+  A["CMakeLists.txt (racine)<br/>include($IDF_PATH/tools/cmake/project.cmake)<br/>project(sentineldrive)"] --> B["Découverte des composants<br/>main/ · composants IDF · managed_components/"]
+  M["idf_component.yml<br/>espressif/coco_detect, esp_new_jpeg…"] -->|Component Manager télécharge| B
+  K["Kconfig.projbuild + sdkconfig.defaults"] --> C["menuconfig → sdkconfig"]
+  C --> D["sdkconfig.h (macros CONFIG_*)<br/>+ sdkconfig.cmake"]
+  B --> E["idf_component_register(SRCS … REQUIRES …)<br/>par composant"]
+  D --> E
+  E --> F["CMake génère build.ninja"]
+  F --> G["Ninja compile → bibliothèques .a par composant"]
+  G --> H["Édition de liens → sentineldrive.elf → .bin"]
+  P["partitions.csv"] --> I["partition-table.bin"]
+  S["spiffs_create_partition_image(storage spiffs_image FLASH_IN_PROJECT)"] --> J["storage.bin"]
+  H & I & J --> L["esptool.py : flash bootloader + table + app + storage"]

@@ -137,33 +137,33 @@ void IRAM_ATTR onBrake() { brakeReq = true; }
 struct Key { float t, temp, co, dist, lux, g; int8_t pir, eng, brake, act; };     // act: 1 = arm, 2 = disarm (once)
 struct Step { float t; const char *text; };
 struct Scn { const char *name, *label; float dur; const Key *k; int nk; const Step *st; int ns; };
-const Key K_HOT[] = {{0, 27, X, X, X, X, 0, 0, -1, 0}, {3, X, X, X, X, X, 1, -1, -1, 0}, {4.5, 27, X, X, X, X, 0, -1, -1, 0},
-                     {16, 42, X, X, X, X, -1, -1, -1, 0}, {20, 42, X, X, X, X, -1, -1, -1, 0}, {26, 28, X, X, X, X, -1, -1, -1, 0}};
-const Step S_HOT[] = {{0, "Voiture garée au soleil, moteur coupé"}, {3, "Mouvement dans l'habitacle : un enfant est resté à bord"},
-                      {6, "L'habitacle chauffe (DHT22)"}, {20, "Les parents reviennent, la température redescend"}};
-const Key K_CO[] = {{0, X, 3, X, X, X, -1, 1, -1, 0}, {4, X, 3, X, X, X, -1, -1, -1, 0}, {12, X, 90, X, X, X, -1, -1, -1, 0},
-                    {16, X, 90, X, X, X, -1, -1, -1, 0}, {24, X, 4, X, X, X, -1, -1, -1, 0}};
-const Step S_CO[] = {{0, "Conduite normale, CO ~3 ppm"}, {4, "Fuite d'échappement : le CO monte (MQ-7)"}, {16, "Fenêtres ouvertes : le CO redescend"}};
-const Key K_CRASH[] = {{0, X, X, X, X, 1, -1, 1, -1, 0}, {7.9, X, X, X, X, 1, -1, -1, -1, 0}, {8, X, X, X, X, 4.6, -1, -1, -1, 0},
-                       {9.1, X, X, X, X, 4.6, -1, -1, -1, 0}, {9.4, X, X, X, X, 1, -1, 0, -1, 0}};
-const Step S_CRASH[] = {{0, "Conduite en ville"}, {8, "Choc frontal : 4,6 g sur le MPU6050"}, {10, "Véhicule arrêté, alerte envoyée avec la position GPS"}};
-const Key K_BRAKE[] = {{0, X, X, X, X, X, -1, 1, 0, 0}, {8, X, X, X, X, X, -1, -1, 1, 0}, {9.5, X, X, X, X, X, -1, -1, 0, 0}};
-const Step S_BRAKE[] = {{0, "Conduite à ~45 km/h"}, {8, "Un piéton surgit : freinage d'urgence"}, {10, "Le véhicule repart"}};
-const Key K_PARK[] = {{0, X, X, 300, X, X, -1, 1, -1, 0}, {6, X, X, 300, X, X, -1, -1, -1, 0}, {18, X, X, 15, X, X, -1, -1, -1, 0},
-                      {22, X, X, 15, X, X, -1, -1, -1, 0}};
-const Step S_PARK[] = {{0, "Arrivée au parking"}, {6, "Approche du mur (HC-SR04) : la voiture ralentit"}, {16, "Obstacle sous 40 cm : bips de l'aide au stationnement"}};
-const Key K_THEFT[] = {{0, X, X, X, X, X, 0, 0, -1, 0}, {1, X, X, X, X, X, -1, -1, -1, 1}, {14, X, X, X, X, X, 1, -1, -1, 0},
-                       {15.5, X, X, X, X, X, 0, -1, -1, 0}, {23, X, X, X, X, X, -1, -1, -1, 2}};
-const Step S_THEFT[] = {{0, "Le conducteur quitte la voiture"}, {1, "Alarme armée : 10 s pour sortir (LED bleue)"},
-                        {14, "Intrusion : mouvement dans l'habitacle"}, {23, "Le propriétaire désarme"}};
-const Key K_NIGHT[] = {{0, X, X, X, 400, X, -1, 1, -1, 0}, {5, X, X, X, 400, X, -1, -1, -1, 0}, {13, X, X, X, 20, X, -1, -1, -1, 0},
-                       {20, X, X, X, 20, X, -1, -1, -1, 0}};
-const Step S_NIGHT[] = {{0, "Départ de jour"}, {5, "La nuit tombe : la luminosité baisse (LDR)"}, {12, "Sous 80 lux : feux allumés automatiquement"}};
+const Key K_HOT[] = {{0, 27, X, X, X, X, 0, 0, -1, 0}, {2, X, X, X, X, X, 1, -1, -1, 0}, {3.5, 27, X, X, X, X, 0, -1, -1, 0},
+                     {11, 42, X, X, X, X, -1, -1, -1, 0}, {14, 42, X, X, X, X, -1, -1, -1, 0}, {18, 28, X, X, X, X, -1, -1, -1, 0}};
+const Step S_HOT[] = {{0, "Voiture garée au soleil, moteur coupé"}, {2, "Mouvement dans l'habitacle : un enfant est resté à bord"},
+                      {4, "L'habitacle chauffe (DHT22)"}, {14, "Les parents reviennent, la température redescend"}};
+const Key K_CO[] = {{0, X, 3, X, X, X, -1, 1, -1, 0}, {2.5, X, 3, X, X, X, -1, -1, -1, 0}, {8, X, 90, X, X, X, -1, -1, -1, 0},
+                    {11, X, 90, X, X, X, -1, -1, -1, 0}, {16, X, 4, X, X, X, -1, -1, -1, 0}};
+const Step S_CO[] = {{0, "Conduite normale, CO ~3 ppm"}, {2.5, "Fuite d'échappement : le CO monte (MQ-7)"}, {11, "Fenêtres ouvertes : le CO redescend"}};
+const Key K_CRASH[] = {{0, X, X, X, X, 1, -1, 1, -1, 0}, {4.9, X, X, X, X, 1, -1, -1, -1, 0}, {5, X, X, X, X, 4.6, -1, -1, -1, 0},
+                       {6.1, X, X, X, X, 4.6, -1, -1, -1, 0}, {6.4, X, X, X, X, 1, -1, 0, -1, 0}};
+const Step S_CRASH[] = {{0, "Conduite en ville"}, {5, "Choc frontal : 4,6 g sur le MPU6050"}, {7, "Véhicule arrêté, alerte envoyée avec la position GPS"}};
+const Key K_BRAKE[] = {{0, X, X, X, X, X, -1, 1, 0, 0}, {6, X, X, X, X, X, -1, -1, 1, 0}, {7.5, X, X, X, X, X, -1, -1, 0, 0}};
+const Step S_BRAKE[] = {{0, "Conduite à ~45 km/h"}, {6, "Un piéton surgit : freinage d'urgence"}, {8, "Le véhicule repart"}};
+const Key K_PARK[] = {{0, X, X, 300, X, X, -1, 1, -1, 0}, {3, X, X, 300, X, X, -1, -1, -1, 0}, {12, X, X, 15, X, X, -1, -1, -1, 0},
+                      {17, X, X, 15, X, X, -1, -1, -1, 0}};
+const Step S_PARK[] = {{0, "Arrivée au parking"}, {3, "Approche du mur (HC-SR04) : la voiture ralentit"}, {12, "Obstacle sous 40 cm : bips de l'aide au stationnement"}};
+const Key K_THEFT[] = {{0, X, X, X, X, X, 0, 0, -1, 0}, {0.5, X, X, X, X, X, -1, -1, -1, 1}, {11.5, X, X, X, X, X, 1, -1, -1, 0},
+                       {13, X, X, X, X, X, 0, -1, -1, 0}, {18, X, X, X, X, X, -1, -1, -1, 2}};
+const Step S_THEFT[] = {{0, "Le conducteur quitte la voiture"}, {0.5, "Alarme armée : 10 s pour sortir (LED bleue)"},
+                        {11.5, "Intrusion : mouvement dans l'habitacle"}, {18, "Le propriétaire désarme"}};
+const Key K_NIGHT[] = {{0, X, X, X, 400, X, -1, 1, -1, 0}, {3, X, X, X, 400, X, -1, -1, -1, 0}, {9, X, X, X, 20, X, -1, -1, -1, 0},
+                       {13, X, X, X, 20, X, -1, -1, -1, 0}};
+const Step S_NIGHT[] = {{0, "Départ de jour"}, {3, "La nuit tombe : la luminosité baisse (LDR)"}, {8, "Sous 80 lux : feux allumés automatiquement"}};
 #define SCN(n, l, d, k, s) {n, l, d, k, sizeof(k) / sizeof(Key), s, sizeof(s) / sizeof(Step)}
-const Scn SCNS[] = {SCN("hot_car", "Enfant oublié", 28, K_HOT, S_HOT), SCN("co_leak", "Fuite de CO", 26, K_CO, S_CO),
-                    SCN("crash", "Accident", 16, K_CRASH, S_CRASH), SCN("harsh_brake", "Freinage d'urgence", 14, K_BRAKE, S_BRAKE),
-                    SCN("park", "Stationnement", 24, K_PARK, S_PARK), SCN("theft", "Vol", 27, K_THEFT, S_THEFT),
-                    SCN("drive", "Conduite de nuit", 21, K_NIGHT, S_NIGHT)};
+const Scn SCNS[] = {SCN("hot_car", "Enfant oublié", 19, K_HOT, S_HOT), SCN("co_leak", "Fuite de CO", 17, K_CO, S_CO),
+                    SCN("crash", "Accident", 10, K_CRASH, S_CRASH), SCN("harsh_brake", "Freinage d'urgence", 10, K_BRAKE, S_BRAKE),
+                    SCN("park", "Stationnement", 18, K_PARK, S_PARK), SCN("theft", "Vol", 20, K_THEFT, S_THEFT),
+                    SCN("drive", "Conduite de nuit", 14, K_NIGHT, S_NIGHT)};
 int scn = -1, scnStep = -1, scnAct = 0; unsigned long scnT0 = 0;
 float scnT() { return (millis() - scnT0) / 1000.0; }
 void pubScn(bool running) {
@@ -174,7 +174,7 @@ void pubScn(bool running) {
 }
 bool startScn(const String &name) {
   for (int i = 0; i < (int)(sizeof(SCNS) / sizeof(Scn)); i++) if (name == SCNS[i].name) {
-    scn = i; scnStep = -1; scnAct = 0; scnT0 = millis(); lastEv[0] = lastEv[1] = lastEv[2] = lastEv[3] = lastEv[4] = lastEv[5] = 0;   // re-arm event debounce
+    scn = i; scnStep = -1; scnAct = 0; scnT0 = millis(); lastPir = 0; s.occ = false; lastEv[0] = lastEv[1] = lastEv[2] = lastEv[3] = lastEv[4] = lastEv[5] = 0;   // re-arm event debounce
     Serial.printf("[scn] start %s (%.0f s)\n", name.c_str(), SCNS[i].dur); return true; }
   return false;
 }
@@ -195,7 +195,7 @@ void scnFast() { if (scn < 0) return; float g = chan(4, scnT()); if (!isnan(g)) 
 void scnApply() {                                         // 1 Hz: inject the scripted sensor values
   if (scn < 0) return;
   const Scn &c = SCNS[scn]; float t = scnT();
-  if (t > c.dur) { Serial.printf("[scn] end %s\n", c.name); scnStep = c.ns; pubScn(false); scn = -1; lastTxForce(); return; }
+  if (t > c.dur) { Serial.printf("[scn] end %s\n", c.name); scnStep = c.ns; lastPir = 0; s.occ = false; pubScn(false); scn = -1; lastTxForce(); return; }
   float v;
   if (!isnan(v = chan(0, t))) s.temp = v;
   if (!isnan(v = chan(1, t))) s.co = v;

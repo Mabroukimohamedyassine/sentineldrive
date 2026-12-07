@@ -1,0 +1,13 @@
+flowchart LR
+  subgraph EC2["EC2 t3.micro — Amazon Linux 2023 — eu-north-1"]
+    direction TB
+    CA["Caddy 2<br/>:80 :443<br/>TLS auto (Let's Encrypt)"]
+    MQ[("Mosquitto 2<br/>:1883 MQTT · :9001 WS<br/>password_file + ACL")]
+    TW["twin<br/>device_sim.py + YOLO ONNX"]
+    FU["fusion<br/>fusion.py"]
+    CA -->|/mqtt| MQ
+    TW <--> MQ
+    FU <--> MQ
+  end
+  N["Navigateur"] -->|"https://&lt;ip&gt;.sslip.io"| CA
+  B["ESP32 / Wokwi"] -->|"MQTT 1883 (user device)"| MQ

@@ -1,6 +1,13 @@
 """Shared MQTT helper for SentinelDrive Python services."""
-import argparse, json, os, time, uuid
+import argparse, json, os, sys, time, uuid
 import paho.mqtt.client as mqtt
+
+# Logs may go to a file or a Windows console in cp1252: a print with "→" must never kill the MQTT thread.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 
 # Valid ranges for numeric config keys — identical to CFG_NUM(...) in firmware/main/net.c

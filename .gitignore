@@ -11,3 +11,7 @@ firmware/managed_components/
 deploy/.env.cloud
 deploy/.userdata.rendered
 docs/rapport/rapport.html
+
+# outputs
+vision/images/*_yolo.jpg
+docs/rapport/img/shots/

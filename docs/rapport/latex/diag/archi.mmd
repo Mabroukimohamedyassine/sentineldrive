@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph Vehicule["Véhicule"]
+    ESP["ESP32-S3<br/>firmware ESP-IDF<br/>capteurs · NVS · SPIFFS · YOLO11n"]
+    CAM1["Caméra conducteur"]
+    CAM2["Dashcam"]
+  end
+  subgraph Edge["PC / passerelle edge"]
+    DRV["driver_cv.py<br/>PERCLOS · pose tête"]
+    ROAD["road_cv.py<br/>YOLO11n + ByteTrack<br/>distance · TTC · voie"]
+    FUS["fusion.py<br/>indice de risque 0-100"]
+    ALX["alexa_bridge.py<br/>WeMo / SSDP"]
+  end
+  subgraph Cloud["AWS EC2 (eu-north-1)"]
+    BRK[("Mosquitto<br/>MQTT 1883 / WSS")]
+    CAD["Caddy HTTPS<br/>tableau de bord"]
+    TWIN["Jumeau numérique<br/>+ YOLO ONNX"]
+  end
+  USER["Navigateur / smartphone"]
+  ECHO["Amazon Echo"]
+  ESP <-->|MQTT| BRK
+  CAM1 --> DRV --> BRK
+  CAM2 --> ROAD --> BRK
+  FUS <-->|MQTT| BRK
+  ALX <-->|MQTT| BRK
+  ECHO <-->|UPnP local| ALX
+  TWIN <--> BRK
+  USER -->|HTTPS| CAD
+  USER <-->|WSS /mqtt| BRK

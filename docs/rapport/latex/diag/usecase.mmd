@@ -1,0 +1,19 @@
+flowchart LR
+  P(["Propriétaire / conducteur"])
+  G(["Gestionnaire de flotte"])
+  A(["Alexa"])
+  S(["Secours / contacts"])
+  subgraph SD["SentinelDrive"]
+    U1["Consulter données temps réel"]
+    U2["Consulter l'historique"]
+    U3["Modifier la configuration"]
+    U4["Envoyer une commande<br/>(localiser, armer, ventiler…)"]
+    U5["Être alerté d'un événement"]
+    U6["Lancer une détection IA<br/>sur image en Flash"]
+    U7["Commande vocale"]
+  end
+  P --- U1 & U2 & U3 & U4 & U5 & U6
+  G --- U1 & U2 & U5
+  A --- U7
+  U7 -.include.-> U4
+  U5 --- S
