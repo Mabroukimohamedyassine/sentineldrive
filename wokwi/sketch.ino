@@ -259,7 +259,7 @@ void loop() {
   s.pir = digitalRead(PIN_PIR); if (s.pir) lastPir = millis(); s.occ = lastPir && millis() - lastPir < 60000;
   bool wasEngine = s.engine; s.engine = digitalRead(PIN_IGN);
   if (s.engine && !wasEngine) { lastEvent = "engine ON"; Serial.println("[ign] engine ON"); }
-  if (!s.engine && wasEngine) { lastEvent = "engine OFF"; Serial.println("[ign] engine OFF"); }
+  if (!s.engine && wasEngine) { lastEvent = "engine OFF"; Serial.println("[ign] engine OFF"); lights(false); }
   // simulated speed (no GPS part in Wokwi): cruise 30..60 km/h with the engine on; the brake button decelerates hard
   float target = s.engine ? 45 + 15 * sin(millis() / 9000.0) : 0; prevSpeed = s.speed;
   if (s.engine && s.dist < 2 * cfg.park_cm) target = 5;                         // obstacle close: the driver manoeuvres at walking pace
