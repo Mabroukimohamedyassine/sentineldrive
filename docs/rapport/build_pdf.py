@@ -13,7 +13,7 @@ mermaid = []
 def keep(m):
     mermaid.append(m.group(1)); return f"\n\nMERMAID{len(mermaid) - 1}\n\n"
 body = re.sub(r"```mermaid\n(.*?)```", keep, body, flags=re.S)
-out = markdown.markdown(body, extensions=["tables", "fenced_code", "toc", "sane_lists"])
+out = markdown.markdown(body, extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "1"}})
 for i, code in enumerate(mermaid):
     out = out.replace(f"<p>MERMAID{i}</p>", f'<div class="fig"><pre class="mermaid">{html.escape(code)}</pre></div>')
 out = re.sub(r'(<h([23])[^>]*>[^\n]*?</h\2>)\s*(<div class="fig">.*?</div>)', r'<div class="keep">\1\3</div>', out, flags=re.S)  # heading stays with its diagram
@@ -22,7 +22,7 @@ authors = "".join(f"<li>{a.strip()}</li>" for a in meta["authors"].split("·"))
 cover = f"""<section class="cover"><div class="school">Institut National des Sciences Appliquées et de Technologie (INSAT)<br>Filière Réseaux & Télécommunications — 3<sup>e</sup> année</div>
 <div class="kind">Compte rendu de mini-projet — Smart Devices</div><h1 class="t">SentinelDrive</h1>
 <div class="sub">Boîtier intelligent de sécurité et de télématique pour véhicule<br>ESP32-S3 · MQTT · IA embarquée · Vision par ordinateur · AWS</div>
-<div class="by">Réalisé par</div><ul class="authors">{authors}</ul><div class="year">Année universitaire 2026 – 2027</div>
+<div class="by">Réalisé par</div><ul class="authors">{authors}</ul><div class="by">Encadré par</div><div class="sup">M. Emir Damergi</div><div class="year">Année universitaire 2026 – 2027</div>
 <div class="repo">github.com/Mabroukimohamedyassine/sentineldrive</div></section>"""
 doc = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{meta['title']}</title><style>
 @page {{ size: A4; margin: 18mm 16mm 18mm 16mm; }}
@@ -44,6 +44,7 @@ td img {{ width: 100%; }} hr {{ display: none; }} a {{ color: #0b4f8a; }}
 .cover h1.t {{ font-size: 40pt; border: none; page-break-before: avoid; margin: 6mm 0 2mm; color: #0b4f8a; }}
 .cover .sub {{ font-size: 13pt; margin-bottom: 30mm; }} .cover .by {{ font-size: 10pt; color: #57606a; text-transform: uppercase; letter-spacing: 1px; }}
 .cover ul.authors {{ list-style: none; padding: 0; font-size: 13pt; font-weight: 600; line-height: 1.8; }}
+.cover .sup {{ font-size: 12pt; font-weight: 600; }} .toc ul {{ list-style: none; padding-left: 14px; }} .toc > ul {{ padding-left: 0; }} .toc li {{ margin: 2px 0; }} .toc a {{ text-decoration: none; }}
 .cover .year {{ margin-top: 25mm; font-size: 11pt; }} .cover .repo {{ font-size: 9pt; color: #57606a; margin-top: 3mm; }}
 </style></head><body>{cover}{out}
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>

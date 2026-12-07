@@ -21,6 +21,51 @@ Le code source complet est public : <https://github.com/Mabroukimohamedyassine/s
 
 **Mots-clés :** ESP32-S3, ESP-IDF, MQTT, NVS/SPIFFS, deep sleep, YOLO11n, ESP-DL, OpenCV, ByteTrack, PERCLOS, AWS EC2, Wokwi.
 
+# Sommaire
+
+[TOC]
+
+---
+
+# Le projet en une page
+
+**En une phrase :** SentinelDrive est un boîtier placé dans la voiture qui **mesure** (capteurs), **décide** (ESP32-S3), **réagit sur place** (buzzer, LED, ventilateur, feux) et **prévient à distance** (MQTT vers un tableau de bord web).
+
+```mermaid
+flowchart LR
+  S["Capteurs<br/>choc · température · CO<br/>présence · distance · GPS"] --> E["ESP32-S3<br/>compare aux seuils<br/>enregistre en Flash"]
+  E --> A["Actionneurs<br/>buzzer · LED RGB<br/>ventilateur · feux"]
+  E <-- "MQTT sur Wi-Fi<br/>mesures, alertes / commandes" --> B[("Broker MQTT<br/>AWS")]
+  B <-- "WebSocket (HTTPS)" --> D["Tableau de bord web<br/>PC / téléphone"]
+  C["Caméras + PC (edge)<br/>somnolence · collision"] -- MQTT --> B
+```
+
+**Exemple de bout en bout : un enfant oublié dans la voiture.**
+
+1. Le contact est coupé : l'optocoupleur sur la ligne ACC passe à 0, l'ESP32 sait que le moteur est arrêté.
+2. Le capteur PIR détecte une présence dans l'habitacle.
+3. Le DHT22 mesure une température supérieure au seuil `heat_c` (35 °C par défaut).
+4. L'ESP32 déclenche **immédiatement** le buzzer et le ventilateur, sans attendre le réseau.
+5. Il publie ensuite l'événement `HEATSTROKE_RISK` (gravité 3) sur MQTT avec une QoS 1 (livraison garantie).
+6. Le tableau de bord affiche l'alerte. Le parent peut, à distance, modifier le seuil ; la nouvelle valeur est enregistrée en Flash (NVS) et survit à un redémarrage.
+
+Les autres situations (choc, CO, vol, stationnement) suivent exactement le même schéma : **capteur → seuil → action locale → message MQTT**.
+
+## Correspondance avec le cahier des charges
+
+| Exigence | Section | Fichiers | État au 2 décembre 2026 |
+|---|---|---|---|
+| Acquisition et traitement des capteurs | §4 | `sensors.c`, `events.c` | compilé ; validé en simulation Wokwi |
+| Flash : paramètres et historique horodaté | §5 | `storage.c` | compilé ; validé sous Wokwi (anneau NVS) |
+| Accès distant : temps réel, historique, configuration | §6 | `net.c`, `dashboard/` | validé sous Wokwi et sur le cloud AWS |
+| Optimisation de l'énergie | §7 | `power.c` | compilé ; mesures de courant à faire sur carte |
+| A. Assistant vocal Alexa | §6.3 | `edge/alexa_bridge.py` | auto-test réussi ; test avec un Echo réel à faire |
+| B. Plateforme matérielle | §2.2 | `docs/hardware.md` | câblage défini et simulé ; montage réel en cours |
+| C. VS Code + ESP-IDF / CMake | §10 | `firmware/` | compilation ESP-IDF v5.4.1 validée en intégration continue |
+| D. YOLO nano sur une image stockée en Flash | §8 | `ai_cmd.cpp`, `command_ai.py` | binaire généré ; même modèle validé sur PC et dans le cloud ; exécution sur carte à faire |
+
+**Ce qui est réel et ce qui est simulé.** Le firmware ESP-IDF compile et a été validé sous Wokwi. Le « jumeau numérique » Python reproduit exactement le comportement MQTT de la carte : c'est lui qui alimente la démonstration en ligne. Comme tous les éléments partagent le même contrat MQTT, la carte réelle prend la place du jumeau sans rien changer au tableau de bord.
+
 ---
 
 # 1. Besoins et public cible
@@ -29,7 +74,7 @@ Le code source complet est public : <https://github.com/Mabroukimohamedyassine/s
 
 | Risque | Constat | Ce que fait SentinelDrive |
 |---|---|---|
-| Enfant / animal oublié dans un véhicule | En plein soleil, l'habitacle dépasse 50 °C en moins de 30 min ; coup de chaleur mortel pour un enfant. | Présence (PIR) + moteur coupé + température > seuil : alarme, ventilation, alerte à distance. |
+| Enfant / animal oublié dans un véhicule | Même par temps doux, l'habitacle fermé gagne en moyenne ≈ 22 °C en une heure, dont 80 % dans les 30 premières minutes [McLaren et al., 2005]. Un enfant y est exposé au coup de chaleur. | Présence (PIR) + moteur coupé + température > seuil : alarme, ventilation, alerte à distance. |
 | Intoxication au CO | Fuite d'échappement, moteur tournant à l'arrêt dans un garage. | Capteur MQ-7 : ventilation + alarme + événement critique. |
 | Accident | Le délai d'alerte des secours conditionne la survie. | Détection de choc (> 3 g) et notification avec position GPS. |
 | Somnolence / distraction | Cause majeure d'accidents graves sur autoroute. | Caméra conducteur : PERCLOS, regard détourné, téléphone, puis alerte sonore. |
@@ -50,7 +95,7 @@ Le code source complet est public : <https://github.com/Mabroukimohamedyassine/s
 2. **Accès à distance** aux données temps réel et à l'historique, et **configuration à distance**.
 3. **Faible consommation** sur la batterie du véhicule (deep sleep quand il est stationné, réveil sur événement).
 4. **Architecture ouverte** : tout passe par un contrat MQTT documenté, ce qui permet d'ajouter facilement de nouveaux consommateurs (cloud, Alexa, application mobile).
-5. **Coût matériel faible** (≈ 35–45 DT hors caméra).
+5. **Coût matériel faible** : uniquement des modules grand public (ESP32-S3, MPU6050, DHT22, MQ-7…), sans carte électronique spécifique.
 
 ---
 
@@ -292,9 +337,9 @@ sequenceDiagram
 
 - **IMU MPU6050** (±8 g, I²C 400 kHz) échantillonnée à 10 Hz. On calcule la norme ‖a‖ en g. Un choc correspond à ‖a‖ > 3 g, et la décélération longitudinale est dérivée de la vitesse GPS. En mode stationné, le MPU6050 passe en *cycle mode* avec interruption de mouvement câblée sur un GPIO RTC.
 - **DHT22** lu à 1 Hz, en écartant les lectures invalides (NaN).
-- **MQ-7** : la tension ADC (atténuation 11 dB) est convertie en ppm par la courbe R<sub>s</sub>/R<sub>0</sub> de la fiche technique (R<sub>L</sub> = 10 kΩ, sortie divisée par 2/3), puis lissée par un filtre exponentiel (α = 0,2).
+- **MQ-7** : la tension ADC (atténuation 11 dB) est convertie en ppm par la courbe R<sub>s</sub>/R<sub>0</sub> de la fiche technique (R<sub>L</sub> = 10 kΩ, sortie divisée par 2/3), puis lissée par un filtre exponentiel (α = 0,2). *Limite* : R<sub>0</sub> est fixé à 10 kΩ (valeur de la fiche technique) et le cycle de chauffe 5 V / 1,4 V préconisé pour le MQ-7 n'est pas appliqué. La valeur en ppm est donc **indicative** ; un usage réel demanderait un étalonnage de R<sub>0</sub> en air propre après préchauffage.
 - **HC-SR04** : impulsion de 10 µs, mesure de l'écho par `pulseIn` avec un timeout de 30 ms (> 4 m considéré comme « libre »). L'écho 5 V passe par un pont diviseur.
-- **GPS NEO-6M** : trames NMEA RMC (`$GPRMC` / `$GNRMC`) sur UART1. On en extrait la position, la vitesse et l'heure UTC, qui sert aussi à horodater l'historique quand le NTP n'est pas disponible.
+- **GPS NEO-6M** : trames NMEA RMC (`$GPRMC` / `$GNRMC`) sur UART1. On en extrait la position, la vitesse et l'heure UTC, qui sert aussi à horodater l'historique quand le NTP n'est pas disponible. En intérieur (salle de TP), le module n'obtient pas de position : la vitesse reste nulle et le freinage brusque ne peut être testé qu'en extérieur ou avec le jumeau.
 - **Anti-rebond des événements** : un même type d'événement n'est pas republié pendant 10 s, pour éviter d'inonder le réseau pendant une situation qui dure.
 - **Réaction locale prioritaire** : l'action (buzzer, LED, ventilation) est déclenchée **avant** la publication MQTT, donc indépendamment de la connectivité.
 
@@ -379,11 +424,21 @@ Mesure : ampèremètre (ou module **INA219**) en série sur l'alimentation 5 V d
 | Conduite avec DFS + modem sleep | 20–40 mA | moyenne |
 | Inférence YOLO11n | ≈ 150–200 mA pendant ≈ 1 s | CPU à 240 MHz, PSRAM active |
 | Deep sleep (SoC seul) | 10–20 µA | RTC + ext1 |
-| Deep sleep (carte + capteurs) | ≈ 0,3–1 mA | PIR ≈ 60 µA, MPU cycle ≈ 10 µA, LDO et LED de la carte de développement |
+| Deep sleep (capteurs de réveil seuls) | ≈ 0,1 mA | PIR ≈ 60 µA, MPU6050 en cycle ≈ 10 µA |
+| Carte de développement en deep sleep | de l'ordre du mA | régulateur linéaire, LED d'alimentation, convertisseur USB-série |
+| Chauffage du MQ-7 (s'il reste alimenté) | ≈ 150 mA | résistance de chauffe ≈ 33 Ω sous 5 V : poste dominant du bilan |
 
 \* Valeurs issues des fiches techniques Espressif et des composants. **Elles restent à confirmer par la mesure sur la carte réelle**, qui n'a pas encore été faite (cf. §14).
 
-**Autonomie à l'arrêt** : avec une batterie de 60 Ah, une moyenne de 1 mA représente moins de 0,1 % de la capacité par jour (≈ 24 mAh/jour). Sans deep sleep (≈ 30 mA), on monterait à 720 mAh/jour, soit un facteur d'environ 30.
+**Autonomie à l'arrêt** (batterie de 60 Ah) :
+
+| Hypothèse | Consommation par jour | Part de la batterie |
+|---|---|---|
+| Deep sleep optimisé, ≈ 1 mA en moyenne | 24 mAh | 0,04 % par jour |
+| Sans deep sleep, ≈ 30 mA | 720 mAh | 1,2 % par jour |
+| MQ-7 laissé sous tension, ≈ 150 mA | 3,6 Ah | 6 % par jour, soit 42 % en une semaine |
+
+**Conséquence de conception** : le deep sleep n'apporte son gain que si les capteurs 5 V gourmands (MQ-7, HC-SR04) sont alimentés à travers un MOSFET coupé en stationnement, et sur un circuit sans les LED et le convertisseur USB de la carte de développement. Ce coupe-circuit n'est pas encore câblé ; il figure dans les perspectives (§14). Le contrôle périodique du CO en stationnement suppose de rallumer le MQ-7 quelques minutes avant la mesure.
 
 ---
 
@@ -647,10 +702,12 @@ Il ajoute une couche de **vision avancée**, un **moteur de fusion**, un **jumea
 - le firmware compile et a été validé en simulation, mais **il n'a pas encore été flashé sur une carte réelle** ;
 - **les mesures de courant** du §7.2 sont donc à réaliser ;
 - le test avec un **Amazon Echo** réel reste à faire (le pont passe son auto-test) ;
-- l'étalonnage de la caméra conducteur sur webcam est également à faire.
+- l'étalonnage de la caméra conducteur sur webcam est également à faire ;
+- le MQ-7 n'est pas étalonné : ses valeurs en ppm sont indicatives (§4).
 
 **Perspectives :**
 
+- MOSFET coupant l'alimentation des capteurs 5 V en stationnement, et carte dédiée sans convertisseur USB (§7.2) ;
 - caméra OV2640 pour une capture d'image en direct sur l'ESP32-S3 ;
 - TLS sur le port MQTT 1883 ;
 - mises à jour OTA ;
@@ -695,3 +752,29 @@ python -m http.server 8080 -d dashboard                # http://localhost:8080
 - Ultralytics, *YOLO11* ; Zhang et al., *ByteTrack: Multi-Object Tracking by Associating Every Detection Box*, ECCV 2022.
 - Wierwille et al., *PERCLOS: A Valid Psychophysiological Measure of Alertness*, FHWA, 1994.
 - OASIS, *MQTT Version 3.1.1* ; Eclipse Mosquitto.
+- McLaren C., Null J., Quinn J., *Heat stress from enclosed vehicles: moderate ambient temperatures cause significant temperature rise in enclosed vehicles*, Pediatrics 116(1), 2005.
+- Hanwei Electronics, fiche technique du capteur *MQ-7* (cycle de chauffe, courbe R<sub>s</sub>/R<sub>0</sub>).
+
+## D. Lexique
+
+| Terme | Signification |
+|---|---|
+| MQTT | Protocole léger de messagerie publication / abonnement, très utilisé en IoT. |
+| Broker | Serveur MQTT (ici Mosquitto) qui reçoit les messages et les redistribue aux abonnés. |
+| Topic | « Adresse » d'un message, par exemple `sentinel/sd-001/telemetry`. |
+| QoS 0 / 1 | Niveau de garantie : 0 = au plus une fois (peut se perdre), 1 = au moins une fois (accusé de réception). |
+| Message retenu | Dernier message conservé par le broker et envoyé à tout nouvel abonné. |
+| Last Will (LWT) | Message publié par le broker à la place de l'appareil si celui-ci se déconnecte brutalement. |
+| NVS | Stockage clé-valeur en Flash de l'ESP32 (ici : la configuration). |
+| SPIFFS | Petit système de fichiers en Flash (ici : historique CSV et images). |
+| PSRAM | RAM externe de 8 Mo, nécessaire pour l'image décodée et les calculs de YOLO. |
+| DFS | *Dynamic Frequency Scaling* : la fréquence du CPU baisse quand il y a peu de travail. |
+| Light / deep sleep | Sommeil léger (RAM conservée, réveil rapide) / profond (presque tout éteint, redémarrage au réveil). |
+| ext1 | Source de réveil du deep sleep par une ou plusieurs broches RTC. |
+| YOLO11n | Réseau de détection d'objets en une passe, version « nano » adaptée aux petites cibles. |
+| Quantification int8 | Poids et calculs en entiers 8 bits au lieu de flottants : modèle 4× plus petit et plus rapide. |
+| ESP-DL / ONNX | Bibliothèque d'IA d'Espressif pour l'ESP32-S3 / format standard d'échange de modèles. |
+| PERCLOS | Pourcentage du temps où les yeux sont fermés : indicateur reconnu de somnolence. |
+| TTC / FCW | *Time To Collision* (temps avant collision) / *Forward Collision Warning* (alerte de collision avant). |
+| Jumeau numérique | Programme qui se comporte, vu du réseau, exactement comme la carte réelle. |
+| Edge | Calcul fait près de la source (PC dans le véhicule) plutôt que dans le cloud. |
