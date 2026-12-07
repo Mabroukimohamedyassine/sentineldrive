@@ -51,12 +51,19 @@ def decide(dets):
 
 
 def _backend():
-    """'ultralytics' (PC, torch) or 'onnx' (cloud: onnxruntime + OpenCV, ~150 MB RAM, no torch)."""
+    """'onnx' (onnxruntime + OpenCV, bundled vision/models/yolo11n.onnx: works offline, no torch) when available,
+    else 'ultralytics' (torch; downloads yolo11n.pt on first use). Force with SD_AI_BACKEND=onnx|ultralytics."""
+    import os
+    forced = os.environ.get("SD_AI_BACKEND")
+    if forced:
+        return forced
     try:
-        import ultralytics  # noqa: F401
-        return "ultralytics"
+        import onnxruntime  # noqa: F401
+        if (HERE / "models" / "yolo11n.onnx").exists():
+            return "onnx"
     except ImportError:
-        return "onnx"
+        pass
+    return "ultralytics"
 
 
 _onnx = None

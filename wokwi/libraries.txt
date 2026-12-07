@@ -1,4 +1,7 @@
 PubSubClient
 ArduinoJson
 Adafruit MPU6050
-DHT sensor library for ESPx
+Adafruit SSD1306
+Adafruit GFX Library
+DHT sensor library
+Adafruit Unified Sensor

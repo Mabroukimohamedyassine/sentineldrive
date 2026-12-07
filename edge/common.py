@@ -61,7 +61,7 @@ class Bus:
         self.c.reconnect_delay_set(1, 10)
         if user:
             self.c.username_pw_set(user, password)
-        self.c.connect(broker, port, keepalive=30)
+        self.c.connect_async(broker, port, keepalive=30)   # retries in the network loop (flaky Wi-Fi / public broker)
         self.on_connected = None
 
     def t(self, suffix):
@@ -102,7 +102,7 @@ class Bus:
         self.c.loop_start()
 
     def forever(self):
-        self.c.loop_forever()
+        self.c.loop_forever(retry_first_connection=True)
 
 
 def now():

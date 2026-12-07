@@ -259,7 +259,7 @@ class Twin:
         if s["armed"] and (s["pir"] or abs(s["g"] - 1) > 0.15):
             self.event("THEFT", 2, "intrusion while armed", {"pir": s["pir"], "g": s["g"]})
             s.update(buzzer=True, lights=True)
-        if s["speed_kmh"] < 8 and s["dist_cm"] < c["park_cm"]:
+        if s["engine"] and s["speed_kmh"] < 8 and s["dist_cm"] < c["park_cm"]:
             self.event("PARK_PROXIMITY", 1, f"obstacle at {s['dist_cm']:.0f} cm", {"dist_cm": round(s["dist_cm"])})
         if s["batt_v"] < 11.6:
             self.event("LOW_BATTERY", 1, f"battery {s['batt_v']:.2f} V", {})

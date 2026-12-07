@@ -3,34 +3,395 @@
   "author": "SentinelDrive",
   "editor": "wokwi",
   "parts": [
-    { "type": "board-esp32-s3-devkitc-1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
-    { "type": "wokwi-mpu6050", "id": "imu", "top": -140, "left": -160, "attrs": {} },
-    { "type": "wokwi-dht22", "id": "dht", "top": -150, "left": 40, "attrs": { "temperature": "24", "humidity": "45" } },
-    { "type": "wokwi-hc-sr04", "id": "us", "top": -160, "left": 160, "attrs": { "distance": "200" } },
-    { "type": "wokwi-potentiometer", "id": "co", "top": 220, "left": -200, "attrs": { "label": "MQ-7 CO" } },
-    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": 300, "left": -220, "attrs": {} },
-    { "type": "wokwi-pir-motion-sensor", "id": "pir", "top": 260, "left": 40, "attrs": {} },
-    { "type": "wokwi-slide-switch", "id": "ign", "top": 260, "left": 160, "attrs": { "label": "Ignition" } },
-    { "type": "wokwi-buzzer", "id": "buz", "top": -40, "left": 260, "attrs": { "volume": "0.2" } },
-    { "type": "wokwi-rgb-led", "id": "rgb", "top": 40, "left": 300, "attrs": { "common": "cathode" } },
-    { "type": "wokwi-relay-module", "id": "fan", "top": 130, "left": 260, "attrs": {} },
-    { "type": "wokwi-led", "id": "lights", "top": 200, "left": 330, "attrs": { "color": "white", "label": "Lights" } },
-    { "type": "wokwi-resistor", "id": "r1", "top": 240, "left": 300, "attrs": { "value": "220" } }
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "imu",
+      "top": -20,
+      "left": -270,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -40,
+      "left": -150,
+      "attrs": {
+        "temperature": "24",
+        "humidity": "45"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "us",
+      "top": -170,
+      "left": -470,
+      "attrs": {
+        "distance": "200"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "co",
+      "top": 100,
+      "left": -470,
+      "attrs": {
+        "label": "MQ-7 CO"
+      }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr",
+      "top": 210,
+      "left": -470,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": 110,
+      "left": -280,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "ign",
+      "top": 150,
+      "left": -130,
+      "attrs": {
+        "label": "Ignition"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buz",
+      "top": -30,
+      "left": 190,
+      "attrs": {
+        "volume": "0.1"
+      }
+    },
+    {
+      "type": "wokwi-rgb-led",
+      "id": "rgb",
+      "top": 80,
+      "left": 200,
+      "attrs": {
+        "common": "cathode"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "fan",
+      "top": 170,
+      "left": 180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "lights",
+      "top": 250,
+      "left": 210,
+      "attrs": {
+        "color": "white",
+        "label": "Lights"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 330,
+      "left": 170,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": -190,
+      "left": -30,
+      "attrs": {
+        "i2cAddress": "0x3c"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "brake",
+      "top": 230,
+      "left": -160,
+      "attrs": {
+        "color": "red",
+        "label": "Brake",
+        "key": "b"
+      }
+    }
   ],
   "connections": [
-    [ "esp:TX", "$serialMonitor:RX", "", [] ], [ "esp:RX", "$serialMonitor:TX", "", [] ],
-    [ "imu:VCC", "esp:3V3.1", "red", [] ], [ "imu:GND", "esp:GND.1", "black", [] ],
-    [ "imu:SDA", "esp:8", "green", [] ], [ "imu:SCL", "esp:9", "blue", [] ],
-    [ "dht:VCC", "esp:3V3.1", "red", [] ], [ "dht:GND", "esp:GND.1", "black", [] ], [ "dht:SDA", "esp:6", "green", [] ],
-    [ "us:VCC", "esp:5V", "red", [] ], [ "us:GND", "esp:GND.1", "black", [] ], [ "us:TRIG", "esp:15", "orange", [] ], [ "us:ECHO", "esp:16", "purple", [] ],
-    [ "co:VCC", "esp:3V3.1", "red", [] ], [ "co:GND", "esp:GND.1", "black", [] ], [ "co:SIG", "esp:1", "yellow", [] ],
-    [ "ldr:VCC", "esp:3V3.1", "red", [] ], [ "ldr:GND", "esp:GND.1", "black", [] ], [ "ldr:AO", "esp:2", "yellow", [] ],
-    [ "pir:VCC", "esp:5V", "red", [] ], [ "pir:GND", "esp:GND.1", "black", [] ], [ "pir:OUT", "esp:5", "orange", [] ],
-    [ "ign:1", "esp:GND.1", "black", [] ], [ "ign:2", "esp:7", "orange", [] ], [ "ign:3", "esp:3V3.1", "red", [] ],
-    [ "buz:1", "esp:GND.2", "black", [] ], [ "buz:2", "esp:38", "red", [] ],
-    [ "rgb:COM", "esp:GND.2", "black", [] ], [ "rgb:R", "esp:39", "red", [] ], [ "rgb:G", "esp:40", "green", [] ], [ "rgb:B", "esp:41", "blue", [] ],
-    [ "fan:VCC", "esp:5V", "red", [] ], [ "fan:GND", "esp:GND.2", "black", [] ], [ "fan:IN", "esp:42", "orange", [] ],
-    [ "lights:A", "r1:1", "white", [] ], [ "r1:2", "esp:21", "white", [] ], [ "lights:C", "esp:GND.2", "black", [] ]
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "imu:VCC",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "imu:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "imu:SDA",
+      "esp:8",
+      "green",
+      []
+    ],
+    [
+      "imu:SCL",
+      "esp:9",
+      "blue",
+      []
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "dht:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "dht:SDA",
+      "esp:17",
+      "green",
+      []
+    ],
+    [
+      "us:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "us:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "us:TRIG",
+      "esp:15",
+      "orange",
+      []
+    ],
+    [
+      "us:ECHO",
+      "esp:16",
+      "purple",
+      []
+    ],
+    [
+      "co:VCC",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "co:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "co:SIG",
+      "esp:1",
+      "yellow",
+      []
+    ],
+    [
+      "ldr:VCC",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "ldr:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ldr:AO",
+      "esp:2",
+      "yellow",
+      []
+    ],
+    [
+      "pir:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "pir:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "pir:OUT",
+      "esp:5",
+      "orange",
+      []
+    ],
+    [
+      "ign:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ign:2",
+      "esp:7",
+      "orange",
+      []
+    ],
+    [
+      "ign:3",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "buz:1",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "buz:2",
+      "esp:38",
+      "red",
+      []
+    ],
+    [
+      "rgb:COM",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "rgb:R",
+      "esp:39",
+      "red",
+      []
+    ],
+    [
+      "rgb:G",
+      "esp:40",
+      "green",
+      []
+    ],
+    [
+      "rgb:B",
+      "esp:41",
+      "blue",
+      []
+    ],
+    [
+      "fan:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "fan:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "fan:IN",
+      "esp:42",
+      "orange",
+      []
+    ],
+    [
+      "lights:A",
+      "r1:1",
+      "white",
+      []
+    ],
+    [
+      "r1:2",
+      "esp:21",
+      "white",
+      []
+    ],
+    [
+      "lights:C",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "oled:VCC",
+      "esp:3V3.1",
+      "red",
+      []
+    ],
+    [
+      "oled:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "oled:SDA",
+      "esp:8",
+      "green",
+      []
+    ],
+    [
+      "oled:SCL",
+      "esp:9",
+      "blue",
+      []
+    ],
+    [
+      "brake:1.l",
+      "esp:4",
+      "orange",
+      []
+    ],
+    [
+      "brake:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ]
   ],
   "dependencies": {}
 }

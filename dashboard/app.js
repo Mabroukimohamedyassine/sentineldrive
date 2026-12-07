@@ -37,6 +37,7 @@ const trail = L.polyline([], { color: "#3fb6ff", weight: 3, opacity: .5 }).addTo
 function connect() {
   if (client) client.end(true);
   const dev = $("deviceIn").value.trim(); $("devId").textContent = dev; root = `sentinel/${dev}/`;
+  $("twinCtl").hidden = /wokwi/.test(dev);   // scenario buttons only drive the Python twin
   client = mqtt.connect($("brokerUrl").value.trim(), { clientId: "dash-" + Math.random().toString(16).slice(2, 8), reconnectPeriod: 2000,
     ...($("userIn").value.trim() ? { username: $("userIn").value.trim(), password: $("passIn").value } : {}) });
   $("brokerState").textContent = "connexion…";
@@ -64,7 +65,7 @@ function cmd(action, value) { $("ack").textContent = `→ ${action} ${value ?? "
 // every value coming from MQTT is untrusted (any publisher on the broker) → escape before innerHTML
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = (v, d = 1) => (v === undefined || v === null || !isFinite(v) ? "–" : Number(v).toFixed(d));
-const t2s = (ts) => (isFinite(ts) && ts > 0 ? new Date(ts * 1000).toLocaleTimeString() : "–");
+const t2s = (ts) => (isFinite(ts) && ts > 1e9 ? new Date(ts * 1000).toLocaleTimeString() : new Date().toLocaleTimeString() + "*");   // * = device clock not synced yet (NTP), arrival time shown
 
 const handlers = {
   status(d) {
@@ -102,7 +103,7 @@ const handlers = {
   "ai/files"(d) { $("aiFiles").innerHTML = (d.files || []).map((f) => `<option>${esc(f)}</option>`).join(""); },
   "ai/result"(d) {
     const det = (d.detections || []).map((x) => `${esc(x.cls)} ${fmt(x.score * 100, 0)}%`).join(", ") || "aucune détection";
-    $("aiResult").innerHTML = `<div class="cmd">${esc(d.command)}</div><div>${esc(d.file)} · ${det}</div><div class="muted">${d.executed ? "commande exécutée" : "non exécutée"} · ${esc(d.latency_ms ?? "?")} ms${d.error ? " · " + esc(d.error) : ""}</div>`;
+    $("aiResult").innerHTML = `<div class="cmd">${esc(d.command)}</div><div>${esc(d.file)} · ${det}</div><div class="muted">${d.executed ? "commande exécutée" : "non exécutée"}${d.where === "edge" ? " (YOLO sur le nœud edge)" : ""} · ${esc(d.latency_ms ?? "?")} ms${d.error ? " · " + esc(d.error) : ""}</div>`;
   },
   "history/data"(d) {
     if (d.chunk === 0) histRows = []; histCols = d.cols || histCols; histRows.push(...(d.rows || []));
@@ -154,7 +155,7 @@ $("histGet").onclick = () => {
 };
 function renderHist() {
   const i = (n) => histCols.indexOf(n);
-  chHist.data.labels = histRows.map((r) => t2s(r[i("ts")]));
+  chHist.data.labels = histRows.map((r) => (r[i("ts")] > 1e9 ? t2s(r[i("ts")]) : "–"));
   chHist.data.datasets[0].data = histRows.map((r) => r[i("temp")]);
   chHist.data.datasets[1].data = histRows.map((r) => r[i("speed_kmh")]);
   chHist.data.datasets[2].data = histRows.map((r) => r[i("co_ppm")]);
