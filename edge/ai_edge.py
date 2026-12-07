@@ -33,9 +33,12 @@ def main():
         fname = Path(str(d.get("file", ""))).name
         def work():
             with lock:
-                res = command_ai.infer_file(IMG_DIR / fname, a.min_score)
+                try:
+                    res = command_ai.infer_request(d, IMG_DIR, a.min_score)   # stored file, or image uploaded from the dashboard
+                except Exception as e:
+                    res = {"file": fname, "detections": [], "command": "NONE", "error": repr(e)[:200], "latency_ms": 0}
             res["req_id"] = d.get("req_id")
-            acts = ACTIONS.get(res["command"], [])
+            acts = [] if res.get("error") else ACTIONS.get(res["command"], [])
             for i, (action, value) in enumerate(acts):
                 bus.pub("cmd", {"req_id": f"ai-{d.get('req_id')}-{i}", "action": action, "value": value}, qos=1)
             res["executed"] = bool(acts); res["where"] = "edge"
@@ -46,6 +49,8 @@ def main():
         threading.Thread(target=work, daemon=True).start()
 
     bus.on("ai/infer", on_infer)
+    # the image list is answered here too, so the dashboard can analyse images even while the board is offline
+    bus.on("ai/list", lambda d, _: bus.pub("ai/files", {"files": sorted(p.name for p in IMG_DIR.glob("*.jpg"))}, qos=1))
     print("[ai] warming up YOLO11n ...")
     command_ai.infer_file(IMG_DIR / "stop.jpg", a.min_score)
     print(f"[ai] ready: answering sentinel/{a.device}/ai/infer on {a.broker}")

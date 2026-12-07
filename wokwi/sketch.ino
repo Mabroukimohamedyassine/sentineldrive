@@ -129,6 +129,90 @@ void goSleep(const char *why) {
 bool rebootReq = false, sleepReq = false;
 volatile bool brakeReq = false;                 // set by the brake ISR, so a short click is never missed
 void IRAM_ATTR onBrake() { brakeReq = true; }
+
+// ---------------- guided scenarios (demo) ----------------
+// A scenario replays scripted SENSOR values; everything after that (rules, alarms, actuators, MQTT) is the normal
+// code path, so the demo shows the real reactions. NAN / -1 = "leave this input to the Wokwi part".
+#define X NAN
+struct Key { float t, temp, co, dist, lux, g; int8_t pir, eng, brake, act; };     // act: 1 = arm, 2 = disarm (once)
+struct Step { float t; const char *text; };
+struct Scn { const char *name, *label; float dur; const Key *k; int nk; const Step *st; int ns; };
+const Key K_HOT[] = {{0, 27, X, X, X, X, 0, 0, -1, 0}, {3, X, X, X, X, X, 1, -1, -1, 0}, {4.5, 27, X, X, X, X, 0, -1, -1, 0},
+                     {16, 42, X, X, X, X, -1, -1, -1, 0}, {20, 42, X, X, X, X, -1, -1, -1, 0}, {26, 28, X, X, X, X, -1, -1, -1, 0}};
+const Step S_HOT[] = {{0, "Voiture garée au soleil, moteur coupé"}, {3, "Mouvement dans l'habitacle : un enfant est resté à bord"},
+                      {6, "L'habitacle chauffe (DHT22)"}, {20, "Les parents reviennent, la température redescend"}};
+const Key K_CO[] = {{0, X, 3, X, X, X, -1, 1, -1, 0}, {4, X, 3, X, X, X, -1, -1, -1, 0}, {12, X, 90, X, X, X, -1, -1, -1, 0},
+                    {16, X, 90, X, X, X, -1, -1, -1, 0}, {24, X, 4, X, X, X, -1, -1, -1, 0}};
+const Step S_CO[] = {{0, "Conduite normale, CO ~3 ppm"}, {4, "Fuite d'échappement : le CO monte (MQ-7)"}, {16, "Fenêtres ouvertes : le CO redescend"}};
+const Key K_CRASH[] = {{0, X, X, X, X, 1, -1, 1, -1, 0}, {7.9, X, X, X, X, 1, -1, -1, -1, 0}, {8, X, X, X, X, 4.6, -1, -1, -1, 0},
+                       {9.1, X, X, X, X, 4.6, -1, -1, -1, 0}, {9.4, X, X, X, X, 1, -1, 0, -1, 0}};
+const Step S_CRASH[] = {{0, "Conduite en ville"}, {8, "Choc frontal : 4,6 g sur le MPU6050"}, {10, "Véhicule arrêté, alerte envoyée avec la position GPS"}};
+const Key K_BRAKE[] = {{0, X, X, X, X, X, -1, 1, 0, 0}, {8, X, X, X, X, X, -1, -1, 1, 0}, {9.5, X, X, X, X, X, -1, -1, 0, 0}};
+const Step S_BRAKE[] = {{0, "Conduite à ~45 km/h"}, {8, "Un piéton surgit : freinage d'urgence"}, {10, "Le véhicule repart"}};
+const Key K_PARK[] = {{0, X, X, 300, X, X, -1, 1, -1, 0}, {6, X, X, 300, X, X, -1, -1, -1, 0}, {18, X, X, 15, X, X, -1, -1, -1, 0},
+                      {22, X, X, 15, X, X, -1, -1, -1, 0}};
+const Step S_PARK[] = {{0, "Arrivée au parking"}, {6, "Approche du mur (HC-SR04) : la voiture ralentit"}, {16, "Obstacle sous 40 cm : bips de l'aide au stationnement"}};
+const Key K_THEFT[] = {{0, X, X, X, X, X, 0, 0, -1, 0}, {1, X, X, X, X, X, -1, -1, -1, 1}, {14, X, X, X, X, X, 1, -1, -1, 0},
+                       {15.5, X, X, X, X, X, 0, -1, -1, 0}, {23, X, X, X, X, X, -1, -1, -1, 2}};
+const Step S_THEFT[] = {{0, "Le conducteur quitte la voiture"}, {1, "Alarme armée : 10 s pour sortir (LED bleue)"},
+                        {14, "Intrusion : mouvement dans l'habitacle"}, {23, "Le propriétaire désarme"}};
+const Key K_NIGHT[] = {{0, X, X, X, 400, X, -1, 1, -1, 0}, {5, X, X, X, 400, X, -1, -1, -1, 0}, {13, X, X, X, 20, X, -1, -1, -1, 0},
+                       {20, X, X, X, 20, X, -1, -1, -1, 0}};
+const Step S_NIGHT[] = {{0, "Départ de jour"}, {5, "La nuit tombe : la luminosité baisse (LDR)"}, {12, "Sous 80 lux : feux allumés automatiquement"}};
+#define SCN(n, l, d, k, s) {n, l, d, k, sizeof(k) / sizeof(Key), s, sizeof(s) / sizeof(Step)}
+const Scn SCNS[] = {SCN("hot_car", "Enfant oublié", 28, K_HOT, S_HOT), SCN("co_leak", "Fuite de CO", 26, K_CO, S_CO),
+                    SCN("crash", "Accident", 16, K_CRASH, S_CRASH), SCN("harsh_brake", "Freinage d'urgence", 14, K_BRAKE, S_BRAKE),
+                    SCN("park", "Stationnement", 24, K_PARK, S_PARK), SCN("theft", "Vol", 27, K_THEFT, S_THEFT),
+                    SCN("drive", "Conduite de nuit", 21, K_NIGHT, S_NIGHT)};
+int scn = -1, scnStep = -1, scnAct = 0; unsigned long scnT0 = 0;
+float scnT() { return (millis() - scnT0) / 1000.0; }
+void pubScn(bool running) {
+  JsonDocument d; d["name"] = scn >= 0 ? SCNS[scn].name : ""; d["running"] = running;
+  if (scn >= 0) { d["label"] = SCNS[scn].label; d["t"] = scnT(); d["dur"] = SCNS[scn].dur; d["step"] = scnStep;
+    JsonArray st = d["steps"].to<JsonArray>(); for (int i = 0; i < SCNS[scn].ns; i++) { JsonObject o = st.add<JsonObject>(); o["t"] = SCNS[scn].st[i].t; o["text"] = SCNS[scn].st[i].text; } }
+  pub("scenario", d);
+}
+bool startScn(const String &name) {
+  for (int i = 0; i < (int)(sizeof(SCNS) / sizeof(Scn)); i++) if (name == SCNS[i].name) {
+    scn = i; scnStep = -1; scnAct = 0; scnT0 = millis(); lastEv[0] = lastEv[1] = lastEv[2] = lastEv[3] = lastEv[4] = lastEv[5] = 0;   // re-arm event debounce
+    Serial.printf("[scn] start %s (%.0f s)\n", name.c_str(), SCNS[i].dur); return true; }
+  return false;
+}
+float chan(int ch, float t) {                            // linear interpolation of one float input; NAN = no override
+  const Scn &c = SCNS[scn];
+  auto f = [&](int i) -> float { const Key &k = c.k[i]; return ch == 0 ? k.temp : ch == 1 ? k.co : ch == 2 ? k.dist : ch == 3 ? k.lux : k.g; };
+  int a = -1, b = -1;
+  for (int i = 0; i < c.nk; i++) { if (isnan(f(i))) continue; if (c.k[i].t <= t) a = i; else { b = i; break; } }
+  if (a < 0) return NAN; if (b < 0) return f(a);
+  return f(a) + (f(b) - f(a)) * (t - c.k[a].t) / (c.k[b].t - c.k[a].t);
+}
+int ichan(int ch, float t) {                             // step input (PIR, ignition, brake): last value set; -1 = no override
+  const Scn &c = SCNS[scn]; int v = -1;
+  for (int i = 0; i < c.nk && c.k[i].t <= t; i++) { int x = ch == 0 ? c.k[i].pir : ch == 1 ? c.k[i].eng : c.k[i].brake; if (x >= 0) v = x; }
+  return v;
+}
+void scnFast() { if (scn < 0) return; float g = chan(4, scnT()); if (!isnan(g)) { s.g = g; s.ax = 0; s.ay = 0; s.az = g; } }
+void scnApply() {                                         // 1 Hz: inject the scripted sensor values
+  if (scn < 0) return;
+  const Scn &c = SCNS[scn]; float t = scnT();
+  if (t > c.dur) { Serial.printf("[scn] end %s\n", c.name); scnStep = c.ns; pubScn(false); scn = -1; lastTxForce(); return; }
+  float v;
+  if (!isnan(v = chan(0, t))) s.temp = v;
+  if (!isnan(v = chan(1, t))) s.co = v;
+  if (!isnan(v = chan(2, t))) s.dist = v;
+  if (!isnan(v = chan(3, t))) s.lux = v;
+  int p = ichan(0, t), e = ichan(1, t), br = ichan(2, t);
+  if (p >= 0) { s.pir = p; if (p) { lastPir = millis(); s.occ = true; } }
+  if (e >= 0) s.engine = e;
+  if (br == 1) brakeReq = true;
+  for (; scnAct < c.nk && c.k[scnAct].t <= t; scnAct++) {
+    if (c.k[scnAct].act == 1) { armed = true; armedAt = millis(); prefs.putBool("armed", true); setLed("blue"); }
+    if (c.k[scnAct].act == 2) { armed = false; prefs.putBool("armed", false); buzzer(false); lights(false); setLed("green"); }
+  }
+  int st = -1; for (int i = 0; i < c.ns; i++) if (c.st[i].t <= t) st = i;
+  if (st != scnStep) { scnStep = st; lastEvent = String("SCN ") + c.name; Serial.printf("[scn] %s t=%.0f: %s\n", c.name, t, c.st[st].text); pubScn(true); }
+}
+
 void onMsg(char *topic, byte *payload, unsigned len) {
   String t = String(topic).substring(root.length()); Serial.printf("[mqtt] rx %s (%u B)\n", t.c_str(), len);
   JsonDocument in; deserializeJson(in, (const char *)payload, len);   // const → ArduinoJson copies (PubSubClient reuses the buffer on publish)
@@ -142,6 +226,10 @@ void onMsg(char *topic, byte *payload, unsigned len) {
     else if (a == "locate") { buzzer(true, 5000); lights(true); }
     else if (a == "snapshot") lastTxForce();
     else if (a == "sleep") sleepReq = true; else if (a == "reboot") rebootReq = true;
+    else if (a == "scenario") {                         // demo: scripted sensor inputs, real reactions
+      String n = v | ""; if (n == "stop") { if (scn >= 0) { scnStep = SCNS[scn].ns; pubScn(false); scn = -1; } }
+      else if (!startScn(n)) { ack(in, false, "unknown scenario"); return; }
+      lastTxForce(); }
     else { ack(in, false, "unknown action"); return; }
     ack(in, true, a.c_str());
   } else if (t == "config/set") {
@@ -250,6 +338,7 @@ void loop() {
   if (imuOk) { sensors_event_t a, gy, tmp; mpu.getEvent(&a, &gy, &tmp);
     s.ax = a.acceleration.x / 9.81; s.ay = a.acceleration.y / 9.81; s.az = a.acceleration.z / 9.81; s.g = sqrt(s.ax * s.ax + s.ay * s.ay + s.az * s.az);
     s.gyro = sqrt(gy.gyro.x * gy.gyro.x + gy.gyro.y * gy.gyro.y + gy.gyro.z * gy.gyro.z) * 57.3; }
+  scnFast();
   if (s.g > cfg.crash_g) { event(0, "CRASH", 3, "impact " + String(s.g, 1) + " g"); buzzer(true, 3000); alarmLed(8000); }
   if (millis() - lastOled > 1000) { lastOled = millis(); drawOled(); }
   if (millis() - lastFull < 1000) { delay(100); return; }
@@ -261,6 +350,7 @@ void loop() {
   digitalWrite(PIN_TRIG, HIGH); delayMicroseconds(10); digitalWrite(PIN_TRIG, LOW); s.dist = pulseIn(PIN_ECHO, HIGH, 30000) / 58.0; if (s.dist == 0) s.dist = 400;
   s.pir = digitalRead(PIN_PIR); if (s.pir) lastPir = millis(); s.occ = lastPir && millis() - lastPir < 60000;
   bool wasEngine = s.engine; s.engine = digitalRead(PIN_IGN);
+  scnApply();                                                                  // guided scenario overrides inputs, if one runs
   if (s.engine && !wasEngine) { lastEvent = "engine ON"; Serial.println("[ign] engine ON"); }
   if (!s.engine && wasEngine) { lastEvent = "engine OFF"; Serial.println("[ign] engine OFF"); lights(false); }
   // simulated speed (no GPS part in Wokwi): cruise 30..60 km/h with the engine on; the brake button decelerates hard
@@ -284,13 +374,14 @@ void loop() {
   int m = mode(); int mhz = CPU_SCALING ? (m == 0 ? 240 : 80) : 240; if (getCpuFrequencyMhz() != mhz) { setCpuFrequencyMhz(mhz); Serial.printf("[power] %s: CPU %d MHz\n", MODES[m], mhz); }
   if (m >= 2) { if (!parkedSince) parkedSince = millis(); } else parkedSince = 0;
   if (cfg.deep_sleep_enabled && parkedSince && millis() - parkedSince > SLEEP_AFTER_MS && !buzOn) goSleep(MODES[m]);
-  unsigned period = (m == 0 ? cfg.telemetry_s : cfg.idle_telemetry_s) * 1000UL;
+  unsigned period = scn >= 0 ? 1000 : (m == 0 ? cfg.telemetry_s : cfg.idle_telemetry_s) * 1000UL;   // 1 Hz while a scenario plays
   if (!lastTx || millis() - lastTx > period) {
     lastTx = millis(); JsonDocument d;
     d["ts"] = nowTs(); d["temp"] = s.temp; d["hum"] = s.hum; d["co_ppm"] = s.co; d["ax"] = s.ax; d["ay"] = s.ay; d["az"] = s.az; d["g"] = s.g; d["gyro_dps"] = s.gyro;
     d["dist_cm"] = s.dist; d["lux"] = s.lux; d["pir"] = s.pir; d["occupancy"] = s.occ; d["lat"] = s.lat; d["lon"] = s.lon; d["speed_kmh"] = s.speed;
     d["batt_v"] = s.engine ? 13.8 : 12.5; d["power_mode"] = MODES[m]; d["armed"] = armed; d["engine"] = s.engine; d["fan"] = fanOn; d["lights"] = lightsOn;
     d["buzzer"] = buzOn; d["led"] = led; d["rssi"] = WiFi.RSSI(); d["heap"] = ESP.getFreeHeap(); d["cpu_mhz"] = getCpuFrequencyMhz(); d["uptime_s"] = millis() / 1000;
+    if (scn >= 0) { d["scenario"] = SCNS[scn].name; d["scn_t"] = scnT(); }
     pub("telemetry", d);
   }
   static unsigned long lastState = 0;

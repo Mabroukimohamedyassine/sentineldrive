@@ -69,8 +69,9 @@ def _backend():
 _onnx = None
 
 
-def _infer_onnx(path, min_score, imgsz=320):
-    """YOLO11n exported with `yolo export format=onnx imgsz=320`: output (1, 84, N) = 4 box + 80 class scores."""
+def _infer_onnx(im, min_score, imgsz=320):
+    """YOLO11n exported with `yolo export format=onnx imgsz=320`: output (1, 84, N) = 4 box + 80 class scores.
+    `im` is a BGR image (numpy array, as OpenCV loads it)."""
     import ast, cv2, numpy as np, onnxruntime as ort
     global _onnx
     if _onnx is None:
@@ -78,7 +79,7 @@ def _infer_onnx(path, min_score, imgsz=320):
         names = ast.literal_eval(sess.get_modelmeta().custom_metadata_map["names"])
         _onnx = (sess, names)
     sess, names = _onnx
-    im = cv2.imread(str(path)); h, w = im.shape[:2]
+    h, w = im.shape[:2]
     r = min(imgsz / w, imgsz / h); nw, nh = int(round(w * r)), int(round(h * r))
     canvas = np.full((imgsz, imgsz, 3), 114, np.uint8)                       # letterbox
     px, py = (imgsz - nw) // 2, (imgsz - nh) // 2
@@ -93,22 +94,64 @@ def _infer_onnx(path, min_score, imgsz=320):
             for i in np.array(idx).flatten()]
 
 
-def infer_file(path, min_score=0.5, imgsz=320):
-    path = Path(path)
-    if not path.exists():
-        return {"file": path.name, "detections": [], "command": "NONE", "error": "file not found", "latency_ms": 0}
+def infer_image(im, name="image.jpg", min_score=0.5, imgsz=320):
+    """Run YOLO on a BGR image (numpy array). Boxes are [x, y, w, h] in the image's own pixels."""
     t0 = time.perf_counter()
     if _backend() == "onnx":
-        dets = _infer_onnx(path, min_score, imgsz)
+        dets = _infer_onnx(im, min_score, imgsz)
     else:
-        r = model().predict(str(path), imgsz=imgsz, conf=min_score, verbose=False)[0]
+        r = model().predict(im, imgsz=imgsz, conf=min_score, verbose=False)[0]
         dets = []
         for b in r.boxes:
             x1, y1, x2, y2 = (int(v) for v in b.xyxy[0].tolist())
             dets.append({"cls": r.names[int(b.cls)], "score": round(float(b.conf), 3), "box": [x1, y1, x2 - x1, y2 - y1]})
     dets.sort(key=lambda d: -d["score"])
-    return {"file": path.name, "detections": dets, "command": decide(dets),
-            "latency_ms": int((time.perf_counter() - t0) * 1000)}
+    for d in dets:
+        d["command"] = COMMAND_MAP.get(d["cls"], "")             # what this one detection would trigger on its own
+    return {"file": name, "detections": dets, "command": decide(dets),
+            "latency_ms": int((time.perf_counter() - t0) * 1000), "img_w": int(im.shape[1]), "img_h": int(im.shape[0])}
+
+
+def infer_file(path, min_score=0.5, imgsz=320):
+    import cv2
+    path = Path(path)
+    im = cv2.imread(str(path)) if path.exists() else None
+    if im is None:
+        return {"file": path.name, "detections": [], "command": "NONE", "error": "file not found", "latency_ms": 0}
+    return infer_image(im, path.name, min_score, imgsz)
+
+
+MAX_UPLOAD_B64 = 2_000_000   # ~1.5 MB JPEG; the dashboard shrinks photos to 960 px before sending
+
+
+def infer_request(d, img_dir=IMG_DIR, min_score=0.5, preview=True):
+    """Handle an `ai/infer` payload: {"file": "stop.jpg"} (image stored on the device / in vision/images) or
+    {"file": "photo.jpg", "image_b64": "..."} (image uploaded from the dashboard). Adds a JPEG preview so the
+    dashboard can draw the boxes on the very image that was analysed."""
+    import base64, cv2, numpy as np
+    name = Path(str(d.get("file") or "upload.jpg")).name
+    b64 = d.get("image_b64")
+    if b64:
+        if not isinstance(b64, str) or len(b64) > MAX_UPLOAD_B64:
+            return {"file": name, "detections": [], "command": "NONE", "error": "image too large", "latency_ms": 0}
+        try:
+            im = cv2.imdecode(np.frombuffer(base64.b64decode(b64.split(",")[-1]), np.uint8), cv2.IMREAD_COLOR)
+        except Exception:
+            im = None
+        if im is None:
+            return {"file": name, "detections": [], "command": "NONE", "error": "not an image", "latency_ms": 0}
+        res = infer_image(im, name, min_score); res["source"] = "upload"
+    else:
+        path = Path(img_dir) / name
+        im = cv2.imread(str(path)) if path.exists() else None
+        if im is None:
+            return {"file": name, "detections": [], "command": "NONE", "error": "file not found", "latency_ms": 0}
+        res = infer_image(im, name, min_score); res["source"] = "flash"
+    if preview:
+        h, w = im.shape[:2]; k = min(1.0, 640 / w)
+        small = cv2.resize(im, (int(w * k), int(h * k))) if k < 1 else im
+        res["preview_b64"] = base64.b64encode(cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 80])[1]).decode()
+    return res
 
 
 def make_images():

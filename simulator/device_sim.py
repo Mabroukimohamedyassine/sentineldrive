@@ -136,7 +136,7 @@ class Twin:
             try:
                 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vision"))
                 import command_ai
-                res = command_ai.infer_file(IMG_DIR / fname, self.cfg["ai_min_score"])
+                res = command_ai.infer_request(d, IMG_DIR, self.cfg["ai_min_score"])
             except Exception as e:
                 res = {"file": fname, "detections": [], "command": "NONE", "error": repr(e), "latency_ms": 0}
             res["req_id"] = d.get("req_id")

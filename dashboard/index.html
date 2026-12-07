@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SentinelDrive — Console</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.2">
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
 <script src="vendor/leaflet.js"></script>
@@ -53,38 +53,51 @@
 
   <section class="card mapcard"><h2>Position GPS</h2><div id="map"></div></section>
 
+  <!-- Decision chain: sensors -> rules -> actuators, animated live from telemetry + events -->
+  <section class="card flow">
+    <h2>Chaîne de décision — capteurs → règles → actionneurs</h2>
+    <div class="scnbar">
+      <div class="btns small" id="scnBtns">
+        <span class="muted">Scénario guidé :</span>
+        <button data-scn="hot_car">👶 Enfant oublié</button><button data-scn="co_leak">☁ Fuite de CO</button>
+        <button data-scn="crash">💥 Accident</button><button data-scn="harsh_brake">🛑 Freinage</button>
+        <button data-scn="park">🅿 Stationnement</button><button data-scn="theft">🔒 Vol</button>
+        <button data-scn="drive">🌙 Nuit</button><button data-scn="stop" class="ghost">■ Stop</button>
+      </div>
+      <div class="scnnow" id="scnNow"><b id="scnName">Aucun scénario</b><span id="scnStep" class="muted">Cliquez sur un scénario, ou manipulez les capteurs dans Wokwi : tout s'anime ici.</span>
+        <div class="prog"><i id="scnProg"></i></div><ol id="scnSteps"></ol></div>
+    </div>
+    <div class="flowgrid" id="flowGrid">
+      <svg id="flowSvg"></svg>
+      <div class="fcol"><h3>Capteurs <span id="injected" class="tag" hidden>valeurs du scénario</span></h3><div id="fSensors"></div></div>
+      <div class="fcol"><h3>Règles du firmware</h3><div id="fRules"></div></div>
+      <div class="fcol"><h3>Actionneurs</h3><div id="fActs"></div></div>
+    </div>
+  </section>
+
+  <section class="card ai">
+    <h2>IA — YOLO11n : image → objets → commande pour la voiture</h2>
+    <div class="aiwrap">
+      <div class="aiview" id="aiView"><canvas id="aiCanvas" width="640" height="400"></canvas><div class="scan" id="aiScan" hidden></div>
+        <div class="drop" id="aiDrop">Choisissez une image ou glissez une photo ici</div></div>
+      <div class="aiside">
+        <div class="row"><select id="aiFiles"></select><button id="aiList" title="Recharger la liste">↻</button><button id="aiRun" class="primary">Analyser</button></div>
+        <div class="row"><label class="filebtn">＋ Ajouter une image<input type="file" id="aiUpload" accept="image/*" hidden></label><span id="aiUpName" class="muted"></span></div>
+        <ol class="aipipe" id="aiPipe">
+          <li data-k="img"><b>1 · Image</b><span>–</span></li>
+          <li data-k="yolo"><b>2 · YOLO11n (ONNX, PC)</b><span>–</span></li>
+          <li data-k="map"><b>3 · Règle classe → commande</b><span>–</span></li>
+          <li data-k="exec"><b>4 · Carte (MQTT cmd → ack)</b><span>–</span></li>
+        </ol>
+        <div id="aiResult" class="airesult"></div>
+      </div>
+    </div>
+    <p class="muted small">YOLO tourne sur le PC (nœud edge, <code>edge/ai_edge.py</code>) et renvoie la commande à la carte par MQTT. Même table classe → commande que le firmware. En ligne de commande : <code>python vision/yolo_detect.py image.jpg</code>.</p>
+  </section>
+  <section class="card events"><h2>Événements</h2><ul id="events"></ul></section>
   <!-- Row 2: charts -->
   <section class="card wide"><h2>Habitacle (temp °C / CO ppm)</h2><canvas id="chClimate" height="110"></canvas></section>
   <section class="card wide"><h2>Dynamique (vitesse km/h / g)</h2><canvas id="chDyn" height="110"></canvas></section>
-
-  <!-- Row 3: vision -->
-  <section class="card vision">
-    <h2>Vision — conducteur</h2>
-    <img id="frame_driver" class="frame" alt="">
-    <div class="vgrid">
-      <div><label>PERCLOS</label><b id="v_perclos">–</b></div>
-      <div><label>Lacet</label><b id="v_yaw">–</b></div>
-      <div><label>Somnolent</label><b id="v_drowsy">–</b></div>
-      <div><label>Téléphone</label><b id="v_phone">–</b></div>
-      <div><label>Distrait</label><b id="v_distracted">–</b></div>
-      <div><label>FPS</label><b id="v_dfps">–</b></div>
-    </div>
-  </section>
-  <section class="card vision">
-    <h2>Vision — route</h2>
-    <img id="frame_road" class="frame" alt="">
-    <div class="vgrid">
-      <div><label>Objets</label><b id="v_nobj">–</b></div>
-      <div><label>Plus proche</label><b id="v_near">–</b></div>
-      <div><label>TTC</label><b id="v_ttc">–</b></div>
-      <div><label>Alerte FCW</label><b id="v_fcw">–</b></div>
-      <div><label>Écart voie</label><b id="v_lane">–</b></div>
-      <div><label>FPS</label><b id="v_rfps">–</b></div>
-    </div>
-  </section>
-  <section class="card events"><h2>Événements</h2><ul id="events"></ul></section>
-
-  <!-- Row 4: control -->
   <section class="card ctrl">
     <h2>Commandes à distance</h2>
     <div class="btns">
@@ -101,30 +114,43 @@
       <button data-cmd="sleep">😴 Deep sleep</button>
       <button data-cmd="reboot">↻ Redémarrer</button>
     </div>
-    <div id="twinCtl">
-    <h3>Simulation (jumeau numérique)</h3>
-    <div class="btns small">
-      <button data-scn="drive">Conduite</button><button data-scn="harsh_brake">Freinage</button>
-      <button data-scn="park">Parking</button><button data-scn="hot_car">Enfant oublié</button>
-      <button data-scn="co_leak">Fuite CO</button><button data-scn="theft">Vol</button>
-      <button data-scn="crash">Accident</button>
-    </div>
-    </div>
     <div class="ack muted" id="ack"></div>
   </section>
-
-  <section class="card ai">
-    <h2>IA embarquée — YOLO nano</h2>
-    <p class="muted">Image stockée en Flash → détection → commande exécutée.</p>
-    <div class="row"><select id="aiFiles"></select><button id="aiList">↻</button><button id="aiRun" class="primary">Analyser</button></div>
-    <div id="aiResult" class="airesult"></div>
-  </section>
-
   <section class="card cfg">
     <h2>Configuration (NVS)</h2>
     <form id="cfgForm"></form>
     <div class="row"><button id="cfgGet">Relire</button><button id="cfgSave" class="primary">Enregistrer</button></div>
   </section>
+  <!-- Row 3: vision -->
+  <section class="card vision" hidden>
+    <h2>Vision — conducteur</h2>
+    <img id="frame_driver" class="frame" alt="">
+    <div class="vgrid">
+      <div><label>PERCLOS</label><b id="v_perclos">–</b></div>
+      <div><label>Lacet</label><b id="v_yaw">–</b></div>
+      <div><label>Somnolent</label><b id="v_drowsy">–</b></div>
+      <div><label>Téléphone</label><b id="v_phone">–</b></div>
+      <div><label>Distrait</label><b id="v_distracted">–</b></div>
+      <div><label>FPS</label><b id="v_dfps">–</b></div>
+    </div>
+  </section>
+  <section class="card vision" hidden>
+    <h2>Vision — route</h2>
+    <img id="frame_road" class="frame" alt="">
+    <div class="vgrid">
+      <div><label>Objets</label><b id="v_nobj">–</b></div>
+      <div><label>Plus proche</label><b id="v_near">–</b></div>
+      <div><label>TTC</label><b id="v_ttc">–</b></div>
+      <div><label>Alerte FCW</label><b id="v_fcw">–</b></div>
+      <div><label>Écart voie</label><b id="v_lane">–</b></div>
+      <div><label>FPS</label><b id="v_rfps">–</b></div>
+    </div>
+  </section>
+
+
+
+
+
 
   <section class="card wide2">
     <h2>Historique (Flash)</h2>
@@ -136,6 +162,6 @@
     <canvas id="chHist" height="90"></canvas>
   </section>
 </main>
-<script src="app.js?v=1.1"></script>
+<script src="app.js?v=1.2"></script>
 </body>
 </html>

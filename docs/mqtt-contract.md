@@ -40,11 +40,11 @@ QoS 0 for telemetry/vision, QoS 1 for events/config/cmd/ai. "R" = retained.
 
 | Topic | Payload | Effect |
 |---|---|---|
-| `cmd` | `{"req_id":"..","action":"buzzer","value":true}` | actions: `buzzer`(bool or ms), `led`(`"red"/"green"/"blue"/"yellow"/"off"`), `fan`(bool), `lights`(bool), `arm`, `disarm`, `locate` (horn+blink 5 s), `engine`(bool, twin only), `sleep`, `reboot`, `snapshot` (force telemetry) |
+| `cmd` | `{"req_id":"..","action":"buzzer","value":true}` | actions: `buzzer`(bool or ms), `led`(`"red"/"green"/"blue"/"yellow"/"off"`), `fan`(bool), `lights`(bool), `arm`, `disarm`, `locate` (horn+blink 5 s), `engine`(bool, twin only), `sleep`, `reboot`, `snapshot` (force telemetry), `scenario` (Wokwi only: value `hot_car`/`co_leak`/`crash`/`harsh_brake`/`park`/`theft`/`drive`/`stop`, replays scripted sensor inputs; the board then publishes `scenario` `{"name","label","running","t","dur","step","steps":[{"t","text"}]}` and adds `scenario`/`scn_t` to telemetry) |
 | `config/set` | partial config object | merged, validated, persisted to NVS, republishes `config/state` |
 | `config/get` | `{}` | republishes `config/state` |
 | `history/get` | `{"req_id":"..","from":ts,"to":ts,"limit":500}` | replies on `history/data` (chunks of ≤ 100 rows) |
-| `ai/infer` | `{"req_id":"..","file":"stop.jpg"}` | runs YOLO on `/spiffs/img/<file>` and executes the mapped command |
+| `ai/infer` | `{"req_id":"..","file":"stop.jpg"}` | runs YOLO on `/spiffs/img/<file>` and executes the mapped command ; the edge node (`edge/ai_edge.py`) and the twin also accept `"image_b64"` (a JPEG uploaded from the dashboard, ≤ 1.5 MB) and add `img_w`, `img_h`, `preview_b64` and a per-detection `command` to `ai/result` |
 | `ai/list` | `{}` | replies `ai/files` `{"files":["stop.jpg",...]}` |
 
 ### config object

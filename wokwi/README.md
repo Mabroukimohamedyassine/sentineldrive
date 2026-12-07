@@ -17,6 +17,19 @@ Keep the Wokwi tab **visible**. Chrome slows hidden tabs down, the simulated clo
 drops, and the dashboard shows the device as offline. Watching the dashboard in a second window, side by side,
 works fine.
 
+The launcher runs the three Python parts in the background and streams their logs into the same window, one
+colour per part. Ctrl+C stops all of them.
+
+## Guided scenarios and the AI panel
+- **Decision chain** card on the dashboard: the buttons *Enfant oublié*, *Fuite de CO*, *Accident*, *Freinage
+  brusque*, *Stationnement*, *Vol*, *Nuit* send the `scenario` command. The sketch then replays scripted sensor
+  values for 15-30 s (OLED shows `SCN <name>`, real LEDs, buzzer and relay react). On screen, the sensor values
+  count up, the matching rule turns red and animated wires light the actuators. *Stop* ends it early.
+- **AI panel**: pick a stored image or add your own (button or drag and drop). The edge node runs YOLO11n
+  (ONNX Runtime) on the PC, draws the boxes, maps classes to a command and sends it to the board, which acks.
+- `python vision/yolo_detect.py vision/images/bus.jpg --show` runs the same model alone (ultralytics) and
+  saves `<name>_yolo.jpg`: use it if the professor asks to see YOLO itself.
+
 ## What each part stands for
 
 | Wokwi part | Real part | Pin | Click it during the simulation to... |
