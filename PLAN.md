@@ -172,7 +172,7 @@ Legend: [x] done & verified · [~] written, not verified · [ ] todo
   * Use the dashboard in the in-app browser, not a Chrome tab (switching tabs pauses Wokwi). HiveMQ public broker was flaky for inbound in this setup; EMQX works.
 - [x] Demo build 1.1.0-wokwi (for the 8 Dec demo; Damergi allowed simulation, no board will be bought): SSD1306 OLED,
   brake button (interrupt) → HARSH_BRAKE, DHT22 on GPIO 17, calibrated LDR, offline event queue, 10 s exit delay after
-  arming, deep sleep with ext1 wake (PIR/ignition) + timer, parking assist only with the engine on, simulated driver
+  arming, deep sleep entry with ext1 (PIR/ignition) + timer wake configured (Wokwi's S3 ends the sleep with a watchdog reset, logged as wake=sleep-end; the real wake needs the board), parking assist only with the engine on, simulated driver
   slows to 5 km/h near an obstacle. YOLO for this board runs on the PC (`edge/ai_edge.py`, ONNX), same command map.
   `run_wokwi_demo.ps1` starts fusion + edge AI + dashboard. Guide: `wokwi/README.md`.
 
@@ -194,4 +194,4 @@ Legend: [x] done & verified · [~] written, not verified · [ ] todo
 - 2026-11-29 — Wokwi twin verified end-to-end in Chrome on broker.emqx.io (see Phase 4 gotchas: zero-copy JSON bug fixed, NVS history, Chrome throttling). Next: report prose (Phase 5), then real board.
 - 2026-11-29 — Pushed to GitHub (public), deployed on AWS EC2 (verified end-to-end), full FR report + PDF written. Remaining: real board + current measurements, Echo test.
 - 2026-11-29 — Quality pass: dashboard XSS fixed (esc + test), vendored pinned JS, CSP/HSTS on Caddy; firmware cJSON acks, strict ai file/req_id, NULL/IO checks; config ranges shared (edge/common.py CONFIG_LIMITS ↔ net.c CFG_NUM ↔ wokwi num()); 60 pytest tests (units, contract drift, live-MQTT integration); GitHub Actions CI (tests+Mosquitto, ESP-IDF build, deploy build) green; cloud redeployed. Wokwi: new sketch compiles+boots, but Wokwi IoT gateway was down so its MQTT round-trip was not re-run. Run tests: `docker compose -f broker/docker-compose.yml up -d; pytest`.
-- 2026-12-07 — Wokwi demo build (see Phase 4). Verified in Wokwi over broker.emqx.io: boot, CRASH, HARSH_BRAKE, CO_ALERT, HEATSTROKE_RISK, THEFT, PARK_PROXIMITY, auto lights, config/set → NVS → reboot persists, history/get, ai/infer stop.jpg → STOP → buzzer/LED cmds acked by the board. PARK_PROXIMITY now needs the engine on (firmware, twin and sketch).
+- 2026-12-07 — Wokwi demo build (see Phase 4). Verified in Wokwi over broker.emqx.io: boot, CRASH, HARSH_BRAKE, CO_ALERT, HEATSTROKE_RISK, THEFT, PARK_PROXIMITY, auto lights, config/set → NVS → reboot persists, history/get, ai/infer stop.jpg → STOP → buzzer/LED cmds acked by the board, reboot ack + wake=reboot, deep-sleep entry (DEEP_SLEEP retained status). PARK_PROXIMITY now needs the engine on (firmware, twin and sketch).

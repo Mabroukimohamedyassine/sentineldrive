@@ -39,8 +39,11 @@ works fine.
   models. The command still comes back to the board as `cmd` messages (buzzer, LED, fan).
 - **History lives in NVS** (ring of 80 rows): Wokwi's default partition table has no SPIFFS. The firmware uses a
   CSV file on SPIFFS.
-- **Deep sleep is real** (ext1 wake on PIR or ignition, timer wake after `park_wake_s`). It triggers after 30 s
-  `PARKED` when `deep_sleep_enabled` is true (120 s in the firmware), or with the dashboard's *Deep sleep* button.
+- **Deep sleep**: entering it is real (retained `DEEP_SLEEP` status, OLED banner, ext1 wake on PIR or ignition and a
+  timer wake after `park_wake_s` are configured). It triggers after 30 s `PARKED` when `deep_sleep_enabled` is true
+  (120 s in the firmware), or with the dashboard's *Deep sleep* button. **Wokwi's ESP32-S3 does not stay asleep**: a
+  few seconds later it resets through the watchdog (`rst:0x8 TG1WDT_SYS_RST`) instead of a real ext1/timer wake.
+  The sketch notices it (an NVS flag) and logs `wake=sleep-end`. The PIR wake itself needs the real board.
 - CPU frequency scaling (240 → 80 MHz when parked) is in the code but off (`CPU_SCALING 0`): Wokwi's Wi-Fi
   model became unstable when the clock changed.
 

@@ -115,7 +115,7 @@ void drawOled(const char *banner = nullptr) {
 // ---------------- deep sleep ----------------
 void goSleep(const char *why) {
   Serial.printf("[power] deep sleep (%s), wake on PIR / ignition / timer %d s\n", why, cfg.park_wake_s);
-  prefs.putBool("armed", armed);
+  prefs.putBool("armed", armed); prefs.putBool("slept", true);
   JsonDocument d; d["online"] = false; d["power_mode"] = "DEEP_SLEEP"; d["reason"] = why; d["wake_in_s"] = cfg.park_wake_s; d["fw"] = FW;
   if (pub("status", d, true)) { mqtt.loop(); delay(150); mqtt.disconnect(); }
   buzzer(false); fan(false); lights(false); setLed("off");
@@ -207,6 +207,9 @@ void setup() {
   pinMode(PIN_FAN, OUTPUT); pinMode(PIN_LIGHTS, OUTPUT); pinMode(PIN_R, OUTPUT); pinMode(PIN_G, OUTPUT); pinMode(PIN_B, OUTPUT);
   prefs.begin("sentinel"); if (prefs.getBytesLength("cfg") == sizeof(cfg)) prefs.getBytes("cfg", &cfg, sizeof(cfg));
   armed = prefs.getBool("armed", false);
+  if (prefs.getBool("slept", false)) { prefs.putBool("slept", false);
+    if (wakeCause == "power-on") { wakeCause = "sleep-end";   // Wokwi's ESP32-S3 ends deep sleep with a watchdog reset
+      Serial.println("[boot] back from deep sleep (Wokwi resets the S3 instead of a real wake; the board reports pir/ignition/timer)"); } }
   Serial.printf("[boot] NVS config: crash_g=%.1f heat_c=%.1f co_max=%.0f deep_sleep=%d armed=%d\n", cfg.crash_g, cfg.heat_c, cfg.co_ppm_max, cfg.deep_sleep_enabled, armed);
   hist.begin("hist");                                   // Wokwi default partitions have no FS → history ring in NVS
   Serial.printf("[boot] NVS history: %d rows\n", (int)hist.getUShort("n", 0));
