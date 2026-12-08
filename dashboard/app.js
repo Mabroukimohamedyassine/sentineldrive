@@ -99,6 +99,7 @@ const handlers = {
     const arc = $("gaugeArc"); arc.style.strokeDashoffset = 157 * (1 - Math.min(s, 100) / 100); arc.style.stroke = col;
     $("riskAdvice").textContent = d.advice || "";
     $("riskFactors").innerHTML = Object.entries(d.factors || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span>${esc(k)} +${Math.round(v)}</span>`).join("");
+    formulaLive(d, s);
   },
   "config/state"(d) { cfg = d; renderCfg(d); flowRender(); },
   ack(d) { $("ack").textContent = `${d.ok ? "✓" : "✗"} ${d.msg || ""}`; $("ack").className = d.ok ? "ok" : "bad"; aiAck(d); },
@@ -389,6 +390,22 @@ view.ondragleave = () => view.classList.remove("over");
 view.ondrop = (e) => { e.preventDefault(); view.classList.remove("over"); aiUpload(e.dataTransfer.files[0]); };
 function showVision() { document.querySelectorAll(".vision[hidden]").forEach((e) => (e.hidden = false)); }
 flowBuild();
+
+// ---- risk formula card: light up the terms the fusion node is adding right now
+function formulaLive(d, s) {
+  const f = d.factors || {}, fmt = (v) => (Math.round(v * 10) / 10).toLocaleString("fr-FR");
+  document.querySelectorAll(".ftab tr[data-k]").forEach((tr) => {
+    const v = Number(f[tr.dataset.k]) || 0;
+    tr.classList.toggle("on", v > 0); tr.querySelector(".fv").textContent = v > 0 ? "+" + fmt(v) : "–";
+  });
+  const terms = Object.entries(f).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const sum = terms.reduce((a, [, v]) => a + v, 0);
+  const lvl = d.level || (s >= 70 ? "HIGH" : s >= 40 ? "MEDIUM" : "LOW");
+  $("fLive").textContent = terms.length
+    ? `R = min(100, ${terms.map(([k, v]) => `${k} ${fmt(v)}`).join(" + ")}) = min(100, ${fmt(sum)}) = ${fmt(Math.min(100, sum))} → ${lvl}`
+    : `R = 0 → ${lvl} (aucun terme actif)`;
+  $("fLive").parentElement.className = "flive" + (s >= 70 ? " bad" : s >= 40 ? " warn" : "");
+}
 
 $("connectBtn").onclick = connect;
 connect();

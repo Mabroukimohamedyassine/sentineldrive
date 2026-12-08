@@ -93,4 +93,18 @@ button.ghost{background:transparent}
 .aipipe li.done{border-left-color:var(--ok)}.aipipe li.done span{color:var(--fg)}
 .dets{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}.dets td{padding:2px 4px;border-top:1px solid var(--line)}
 .dets .sb{display:inline-block;height:6px;border-radius:3px;background:var(--acc);vertical-align:middle;margin-right:5px}
+/* ---- risk formula ---- */
+.formula{grid-column:span 12}
+.fhead{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:6px}
+.feq{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font:600 22px/1.3 Cambria,Georgia,serif}
+.feq span{display:block;font:13px system-ui,Segoe UI,sans-serif;color:var(--muted);margin-top:4px}
+.flive{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:8px 14px;transition:border-color .3s}
+.flive label{font-size:11px;color:var(--muted)}#fLive{font:600 16px/1.4 ui-monospace,Consolas,monospace;margin-top:4px;word-break:break-word}
+.flive.warn{border-color:var(--warn)}.flive.bad{border-color:var(--bad);box-shadow:0 0 14px #f8514944}
+.fgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.ftab{width:100%;border-collapse:collapse;font-size:12.5px}
+.ftab td{padding:4px 6px;border-top:1px solid var(--line)}.ftab td:nth-child(2){font-family:Cambria,Georgia,serif;font-size:14px;white-space:nowrap}
+.ftab .fv{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);width:56px}
+.ftab tr{transition:background .3s}.ftab tr.on{background:#2a1416}.ftab tr.on td:first-child{color:#ff9b93;font-weight:600}.ftab tr.on .fv{color:var(--bad)}
+@media(max-width:1100px){.fhead,.fgrid{grid-template-columns:1fr}}
 @media(max-width:1100px){.flowgrid,.aiwrap,.scnbar{grid-template-columns:1fr}.flowgrid{gap:10px}#flowSvg{display:none}}

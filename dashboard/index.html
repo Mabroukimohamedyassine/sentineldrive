@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SentinelDrive — Console</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.2">
+<link rel="stylesheet" href="style.css?v=1.3">
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
 <script src="vendor/leaflet.js"></script>
@@ -52,6 +52,46 @@
   </section>
 
   <section class="card mapcard"><h2>Position GPS</h2><div id="map"></div></section>
+
+  <!-- How the risk index is computed (edge/fusion.py, score()); rows light up live from risk.factors -->
+  <section class="card formula">
+    <h2>Calcul de l'indice de risque — fusion (<code>edge/fusion.py</code>)</h2>
+    <div class="fhead">
+      <div class="feq">R = min(100, &Sigma; f<sub>i</sub>)
+        <span>Niveau : <b class="ok">LOW</b> R &lt; 40 · <b class="warnc">MEDIUM</b> 40 &le; R &lt; 70 · <b class="bad">HIGH</b> R &ge; 70</span></div>
+      <div class="flive"><label>Calcul en direct</label><div id="fLive">R = 0 → LOW</div></div>
+    </div>
+    <div class="fgrid">
+      <div><h3>1 · Termes continus (télémétrie + vision)</h3>
+        <table class="ftab" id="fCont">
+          <tr data-k="speed"><td>Vitesse</td><td>0,5 · (v − 50)</td><td class="muted">si v &gt; 50 km/h</td><td class="fv">–</td></tr>
+          <tr data-k="co"><td>CO</td><td>45</td><td class="muted">si CO &gt; co_ppm_max (35 ppm)</td><td class="fv">–</td></tr>
+          <tr data-k="heat"><td>Chaleur habitacle</td><td>30 + 4 · (T − T<sub>max</sub>)</td><td class="muted">moteur coupé, occupant, T &gt; T<sub>max</sub> − 3 (T<sub>max</sub> = 35 °C)</td><td class="fv">–</td></tr>
+          <tr data-k="night"><td>Nuit</td><td>5</td><td class="muted">lux &lt; seuil feux et v &gt; 20 km/h</td><td class="fv">–</td></tr>
+          <tr data-k="perclos"><td>Fatigue (PERCLOS)</td><td>40 · min(1, P / 0,4)</td><td class="muted">caméra conducteur</td><td class="fv">–</td></tr>
+          <tr data-k="phone"><td>Téléphone</td><td>20</td><td class="muted">caméra conducteur</td><td class="fv">–</td></tr>
+          <tr data-k="gaze"><td>Regard détourné</td><td>10</td><td class="muted">caméra conducteur</td><td class="fv">–</td></tr>
+          <tr data-k="fcw"><td>Alerte collision (FCW)</td><td>30</td><td class="muted">caméra route</td><td class="fv">–</td></tr>
+          <tr data-k="ttc"><td>Temps avant collision</td><td>15 · (4 − TTC) / 4</td><td class="muted">objet dans la voie, TTC &lt; 4 s</td><td class="fv">–</td></tr>
+          <tr data-k="lane"><td>Sortie de voie</td><td>10</td><td class="muted">caméra route</td><td class="fv">–</td></tr>
+        </table></div>
+      <div><h3>2 · Événements récents : f = w · (1 − Δt / 30 s)</h3>
+        <table class="ftab" id="fEv">
+          <tr data-k="ev_crash"><td>CRASH</td><td>w = 100</td><td class="fv">–</td></tr>
+          <tr data-k="ev_heatstroke_risk"><td>HEATSTROKE_RISK</td><td>w = 60</td><td class="fv">–</td></tr>
+          <tr data-k="ev_co_alert"><td>CO_ALERT</td><td>w = 45</td><td class="fv">–</td></tr>
+          <tr data-k="ev_drowsy"><td>DROWSY</td><td>w = 30</td><td class="fv">–</td></tr>
+          <tr data-k="ev_fcw"><td>FCW</td><td>w = 30</td><td class="fv">–</td></tr>
+          <tr data-k="ev_theft"><td>THEFT</td><td>w = 25</td><td class="fv">–</td></tr>
+          <tr data-k="ev_distracted"><td>DISTRACTED</td><td>w = 15</td><td class="fv">–</td></tr>
+          <tr data-k="ev_harsh_brake"><td>HARSH_BRAKE</td><td>w = 12</td><td class="fv">–</td></tr>
+          <tr data-k="ev_lane_departure"><td>LANE_DEPARTURE</td><td>w = 10</td><td class="fv">–</td></tr>
+          <tr data-k="ev_park_proximity"><td>PARK_PROXIMITY</td><td>w = 5</td><td class="fv">–</td></tr>
+          <tr data-k="ev_low_battery"><td>LOW_BATTERY</td><td>w = 5</td><td class="fv">–</td></tr>
+        </table>
+        <p class="muted small">Un événement compte au maximum 30 s, avec une décroissance linéaire ; pour un même type, on garde la plus forte contribution. Un CRASH seul donne donc R = 100 au départ, puis ≈ 50 après 15 s.</p></div>
+    </div>
+  </section>
 
   <!-- Decision chain: sensors -> rules -> actuators, animated live from telemetry + events -->
   <section class="card flow">
@@ -162,6 +202,6 @@
     <canvas id="chHist" height="90"></canvas>
   </section>
 </main>
-<script src="app.js?v=1.2"></script>
+<script src="app.js?v=1.3"></script>
 </body>
 </html>
