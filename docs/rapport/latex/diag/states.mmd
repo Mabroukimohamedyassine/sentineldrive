@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> ACTIVE: contact ON
+  ACTIVE --> IDLE: contact OFF, occupant présent
+  IDLE --> ACTIVE: contact ON
+  IDLE --> PARKED: plus de présence depuis 60 s
+  PARKED --> ARMED: commande arm
+  ARMED --> PARKED: commande disarm
+  PARKED --> DEEP_SLEEP: délai d'inactivité
+  ARMED --> DEEP_SLEEP: délai d'inactivité
+  DEEP_SLEEP --> ACTIVE: ext1 contact
+  DEEP_SLEEP --> IDLE: ext1 PIR / IMU
+  DEEP_SLEEP --> PARKED: timer (contrôle périodique)
+  note right of ACTIVE: 240 MHz possible, télémétrie 2 s, modem sleep MIN
+  note right of PARKED: DFS 40 MHz + light sleep, télémétrie 30 s, modem sleep MAX

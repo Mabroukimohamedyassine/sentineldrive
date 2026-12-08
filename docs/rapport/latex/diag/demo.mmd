@@ -1,0 +1,16 @@
+flowchart LR
+  subgraph W["wokwi.com (navigateur)"]
+    ESP["ESP32-S3 simulé<br/>sketch.ino<br/>capteurs · règles · NVS · OLED"]
+  end
+  BRK[("Broker public<br/>broker.emqx.io<br/>MQTT 1883 · WSS 8084")]
+  subgraph PC["PC de démonstration (run_wokwi_demo.ps1)"]
+    FUS["fusion.py<br/>indice de risque"]
+    AI["ai_edge.py<br/>YOLO11n ONNX"]
+    WEB["http.server :8080<br/>tableau de bord"]
+  end
+  NAV["Navigateur<br/>tableau de bord"]
+  ESP <-->|"MQTT (passerelle IoT Wokwi)"| BRK
+  FUS <--> BRK
+  AI <--> BRK
+  WEB -->|HTTP| NAV
+  NAV <-->|"MQTT / WebSocket"| BRK

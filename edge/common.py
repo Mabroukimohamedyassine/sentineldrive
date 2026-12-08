@@ -1,6 +1,13 @@
 """Shared MQTT helper for SentinelDrive Python services."""
-import argparse, json, os, time, uuid
+import argparse, json, os, sys, time, uuid
 import paho.mqtt.client as mqtt
+
+# Logs may go to a file or a Windows console in cp1252: a print with "→" must never kill the MQTT thread.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 
 # Valid ranges for numeric config keys — identical to CFG_NUM(...) in firmware/main/net.c
@@ -61,7 +68,7 @@ class Bus:
         self.c.reconnect_delay_set(1, 10)
         if user:
             self.c.username_pw_set(user, password)
-        self.c.connect(broker, port, keepalive=30)
+        self.c.connect_async(broker, port, keepalive=30)   # retries in the network loop (flaky Wi-Fi / public broker)
         self.on_connected = None
 
     def t(self, suffix):
@@ -102,7 +109,7 @@ class Bus:
         self.c.loop_start()
 
     def forever(self):
-        self.c.loop_forever()
+        self.c.loop_forever(retry_first_connection=True)
 
 
 def now():

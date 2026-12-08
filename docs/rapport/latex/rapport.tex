@@ -1,0 +1,726 @@
+% SentinelDrive — compte rendu du mini-projet Smart Devices (RT3, INSAT, 2026-2027)
+% Compilation : tectonic -X compile rapport.tex   (XeTeX ; diagrammes Mermaid pré-rendus dans diag/)
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{lmmono10-regular}[Extension=.otf,Scale=0.9]
+\usepackage[french]{babel}
+\usepackage[margin=2.1cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{graphicx,xcolor,booktabs,tabularx,longtable,array,enumitem,caption,subcaption,float,fancyhdr,titlesec,needspace}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=accent,urlcolor=accent,citecolor=accent]{hyperref}
+
+\definecolor{accent}{HTML}{0B4F8A}
+\definecolor{soft}{HTML}{E8F0F8}
+\definecolor{ok}{HTML}{1A7F37}
+\definecolor{warn}{HTML}{9A6700}
+
+\setlist{itemsep=1.5pt,topsep=3pt,parsep=0pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4.5pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.22}
+\captionsetup{font=small,labelfont={bf,color=accent},labelsep=period}
+\graphicspath{{img/}{diag/}}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{accent}}{\thesection}{0.6em}{}[{\color{accent}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\sffamily\large\bfseries\color{accent}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{8pt}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily SentinelDrive -- Mini-projet Smart Devices}
+\fancyhead[R]{\small\sffamily RT3 -- INSAT 2026-2027}
+\fancyfoot[C]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{gray!8},frame=single,rulecolor=\color{gray!40},
+  breaklines=true,columns=fullflexible,keepspaces=true,xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\fl}{$\rightarrow$}
+\newcommand{\oui}{\textcolor{ok}{\textbf{OK}}}
+\newtcolorbox{encadre}[1]{enhanced,breakable,colback=soft,colframe=accent,fonttitle=\sffamily\bfseries\small,
+  title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt}
+\newtcolorbox{transparence}{enhanced,breakable,colback=yellow!7,colframe=warn,fonttitle=\sffamily\bfseries\small,
+  title={Ce qui est réel, ce qui est simulé},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=3pt,bottom=3pt}
+
+\newcommand{\shot}[3][\linewidth]{\begin{figure}[H]\centering\includegraphics[width=#1]{#2}\caption{#3}\end{figure}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ page de garde
+\begin{titlepage}
+\centering\sffamily
+{\small Institut National des Sciences Appliquées et de Technologie (INSAT)\\
+Filière Réseaux et Télécommunications -- 3\textsuperscript{e} année}
+\vspace{1.6cm}
+
+{\color{accent}\large\scshape Compte rendu de mini-projet -- Smart Devices}\\[0.5cm]
+{\color{accent}\fontsize{40}{46}\selectfont\bfseries SentinelDrive}\\[0.4cm]
+{\Large Boîtier intelligent de sécurité et de télématique pour véhicule}\\[0.25cm]
+{\normalsize ESP32-S3 \textbullet{} MQTT \textbullet{} Mémoire Flash \textbullet{} Énergie \textbullet{} YOLO11n \textbullet{} Simulation Wokwi}
+\vspace{0.9cm}
+
+\includegraphics[width=0.4\linewidth]{wokwi_sim.jpg}
+\vfill
+
+{\small\color{gray}\MakeUppercase{Réalisé par}}\\[0.15cm]
+{\large\bfseries Mohamed Yassine Mabrouki \quad Talel Boussetta \quad Yosr Dhouib \quad Rayen Bchir}\\[0.5cm]
+{\small\color{gray}\MakeUppercase{Encadré par}}\\[0.15cm]
+{\large\bfseries M. Emir Damergi}\\[0.9cm]
+{\normalsize Année universitaire 2026 -- 2027 \quad|\quad Groupe 2/B}\\[0.15cm]
+{\small\ttfamily github.com/Mabroukimohamedyassine/sentineldrive}
+\end{titlepage}
+
+% ------------------------------------------------------------------ résumé
+\section*{Résumé}
+\textbf{SentinelDrive} est un \emph{smart device} destiné à un véhicule, construit autour d'un \textbf{ESP32-S3 (N16R8)}.
+Il surveille l'habitacle et la conduite (choc, freinage brusque, monoxyde de carbone, enfant ou animal oublié dans un
+véhicule chaud, intrusion, obstacle au stationnement), \textbf{réagit sur place} (buzzer, LED RGB, ventilation, feux)
+et publie ses données sur \textbf{MQTT}. Un tableau de bord web affiche les mesures en direct et l'\textbf{historique
+horodaté relu depuis la Flash}, envoie des commandes et \textbf{modifie la configuration à distance} (persistée en NVS).
+
+Aucune carte n'ayant été achetée, la démonstration se fait, avec l'accord de l'enseignant, sur une \textbf{simulation
+Wokwi} du circuit complet. Le croquis simulé respecte le même contrat MQTT que le firmware ESP-IDF : le tableau de bord, le
+moteur de fusion et le nœud d'IA fonctionnent donc sans modification avec la simulation, le jumeau numérique Python ou une
+carte réelle. Pour rendre la démonstration lisible, nous avons ajouté des \textbf{scénarios guidés} et une vue animée
+\og capteurs \fl{} règles \fl{} actionneurs\fg{}, ainsi qu'un panneau d'IA qui exécute \textbf{YOLO11n} sur n'importe quelle
+image et affiche les boîtes de détection jusqu'à l'accusé de réception de la carte.
+
+Le projet va au-delà du cahier des charges : vision par ordinateur en périphérie (alerte de collision, somnolence du
+conducteur), indice de risque de 0 à 100, commande vocale Alexa, jumeau numérique, déploiement cloud sur AWS, 60 tests
+automatisés et intégration continue.
+
+\textbf{Mots-clés :} ESP32-S3, ESP-IDF, MQTT, NVS, deep sleep, YOLO11n, ONNX Runtime, ESP-DL, Wokwi, AWS EC2.
+
+\vspace{4pt}
+\begin{transparence}
+\begin{itemize}
+  \item \textbf{Réel et testé :} le firmware ESP-IDF compile pour l'ESP32-S3 en intégration continue ; le croquis Wokwi tourne
+  sur un ESP32-S3 simulé et échange de vrais messages MQTT sur Internet ; le tableau de bord, la fusion, YOLO11n (ONNX) et le
+  déploiement AWS fonctionnent et ont été testés (sections \ref{sec:demo} et \ref{sec:qualite}).
+  \item \textbf{Simulé :} les capteurs (curseurs Wokwi ou scénarios scriptés), le GPS (trajet simulé dans Tunis), le MQ-7
+  (potentiomètre). Dans la démonstration Wokwi, YOLO s'exécute sur le PC (nœud \emph{edge}) et non sur la puce.
+  \item \textbf{Non fait :} aucun firmware n'a encore été flashé sur une carte réelle, donc pas de mesure de courant ; YOLO sur
+  ESP-DL est compilé dans le binaire mais n'a pas été exécuté sur une puce ; test avec un Echo réel à faire.
+\end{itemize}
+\end{transparence}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------ 1
+\section{Le projet en une page}
+\textbf{En une phrase :} SentinelDrive \textbf{mesure} (capteurs), \textbf{décide} (ESP32-S3), \textbf{réagit sur place}
+(buzzer, LED, ventilateur, feux) et \textbf{prévient à distance} (MQTT vers un tableau de bord web).
+
+\begin{figure}[H]\centering\includegraphics[width=0.95\linewidth]{onepage.pdf}
+\caption{Vue d'ensemble : capteurs, décision locale, actionneurs et accès distant par MQTT.}\end{figure}
+
+\begin{encadre}{Exemple de bout en bout : un enfant oublié dans la voiture}
+\begin{enumerate}
+  \item Le contact est coupé : l'ESP32 sait que le moteur est arrêté (entrée « contact »).
+  \item Le capteur PIR détecte une présence dans l'habitacle.
+  \item Le DHT22 mesure une température supérieure au seuil \code{heat\_c} (35~°C par défaut).
+  \item L'ESP32 déclenche \textbf{immédiatement} le buzzer, la LED rouge et le ventilateur, sans attendre le réseau.
+  \item Il publie l'événement \code{HEATSTROKE\_RISK} (gravité 3) sur MQTT en QoS~1.
+  \item Le tableau de bord affiche l'alerte ; l'indice de risque monte. Le seuil peut être modifié à distance ; la
+  nouvelle valeur est écrite en Flash (NVS) et survit au redémarrage.
+\end{enumerate}
+\end{encadre}
+
+Toutes les situations suivent le même schéma : \textbf{capteur \fl{} seuil \fl{} action locale \fl{} message MQTT}.
+La figure~\ref{fig:hot} montre ce scénario rejoué sur la simulation pendant la démonstration.
+
+\subsection{Correspondance avec le cahier des charges}
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\toprule \textbf{Exigence} & \textbf{Section} & \textbf{Fichiers} & \textbf{État au 8 décembre 2026}\\ \midrule\endhead
+Acquisition et traitement des capteurs & \ref{sec:acq} & \code{sensors.c}, \code{events.c}, \code{sketch.ino} & firmware compilé ; logique validée sur Wokwi (7 scénarios, tous déclenchés)\\
+Flash : paramètres et historique horodaté & \ref{sec:flash} & \code{storage.c} & NVS (configuration) et historique validés sur Wokwi\\
+Accès distant : temps réel, historique, configuration & \ref{sec:com} & \code{net.c}, \code{dashboard/} & validé sur Wokwi et sur AWS\\
+Optimisation de l'énergie & \ref{sec:energie} & \code{power.c} & compilé ; deep sleep démontré sur Wokwi (avec sa limite) ; mesures de courant à faire sur carte\\
+A. Assistant vocal Alexa & \ref{sec:alexa} & \code{edge/alexa\_bridge.py} & auto-test réussi ; Echo réel à tester\\
+B. Plateforme matérielle & \ref{sec:materiel} & \code{docs/hardware.md}, \code{wokwi/} & câblage défini et simulé\\
+C. VS Code + ESP-IDF / CMake & \ref{sec:idf} & \code{firmware/} & build ESP-IDF v5.4.1 validé en CI\\
+D. YOLO nano sur image en Flash & \ref{sec:ia} & \code{ai\_cmd.cpp}, \code{command\_ai.py} & binaire ESP-DL généré ; même modèle exécuté sur PC (démo) et dans le cloud\\
+\bottomrule
+\end{longtable}
+
+% ------------------------------------------------------------------ 2
+\section{Besoins et public cible}
+\subsection{Problématique}
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{5.9cm}}
+\toprule \textbf{Risque} & \textbf{Constat} & \textbf{Réponse de SentinelDrive}\\ \midrule\endhead
+Enfant ou animal oublié & Même par temps doux, un habitacle fermé gagne en moyenne $\approx$~22~°C en une heure, dont
+80~\% dans les 30 premières minutes [McLaren et al., 2005]. & Présence (PIR) + moteur coupé + température > seuil : alarme,
+ventilation, alerte à distance.\\
+Intoxication au CO & Fuite d'échappement, moteur tournant à l'arrêt dans un garage. & MQ-7 : ventilation + alarme + événement
+critique.\\
+Accident & Le délai d'alerte des secours conditionne la survie. & Choc > 3~g : alarme et notification avec position GPS.\\
+Somnolence, distraction & Cause majeure d'accidents graves sur autoroute. & Caméra conducteur : PERCLOS, regard détourné,
+téléphone.\\
+Collision avant & Distance de sécurité insuffisante. & Dashcam : détection, suivi, distance, temps avant collision.\\
+Vol, intrusion & Véhicule stationné sans surveillance. & Mode armé : PIR ou mouvement de l'IMU déclenchent l'alarme.\\
+Manœuvres & Obstacles invisibles au stationnement. & Ultrason HC-SR04 : alerte de proximité.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Public cible et avantages}
+\begin{itemize}
+  \item \textbf{Parents et propriétaires d'animaux} (coup de chaleur), \textbf{conducteurs et jeunes conducteurs},
+  \textbf{gestionnaires de flotte} (taxis, livraison, location : télémétrie et alertes centralisées), \textbf{assureurs}
+  (indicateurs objectifs de conduite).
+  \item \textbf{Réaction locale immédiate}, même sans réseau : les seuils sont évalués sur l'ESP32.
+  \item \textbf{Accès à distance} aux données temps réel et à l'historique, \textbf{configuration à distance}.
+  \item \textbf{Faible consommation} à l'arrêt (deep sleep, réveil sur événement).
+  \item \textbf{Architecture ouverte} : un contrat MQTT documenté permet d'ajouter des consommateurs (cloud, Alexa, mobile).
+  \item \textbf{Coût faible} : uniquement des modules grand public.
+\end{itemize}
+
+% ------------------------------------------------------------------ 3
+\section{Présentation du Smart Device}
+\subsection{Fonctions réalisées}
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.4cm}X}
+\toprule Fonction & Réalisation\\ \midrule
+Acquisition & IMU MPU6050 (10~Hz), DHT22, MQ-7, LDR, tension batterie, HC-SR04, PIR, contact, GPS NEO-6M (1~Hz)\\
+Détection & 8 types d'événements à seuils configurables, anti-rebond de 10~s par type\\
+Actionneurs & buzzer (PWM), LED RGB, relais de ventilation, relais des feux\\
+Stockage Flash & NVS (configuration), SPIFFS (historique CSV horodaté et images pour l'IA)\\
+Communication & Wi-Fi, MQTT (QoS 0/1, messages retenus, \emph{Last Will})\\
+Accès distant & tableau de bord web : mesures, commandes, historique, configuration, scénarios, IA\\
+Énergie & DFS 240/40~MHz, light sleep automatique, modem sleep Wi-Fi, deep sleep avec réveil ext1 et timer\\
+IA & YOLO11n : int8 ESP-DL dans le firmware ; ONNX Runtime sur PC et dans le cloud\\
+Au-delà du sujet & vision edge (collision, somnolence), fusion et indice de risque, Alexa, jumeau numérique, AWS\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Architecture matérielle}\label{sec:materiel}
+\begin{longtable}{r>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.6cm}}
+\toprule \# & \textbf{Composant} & \textbf{Rôle} & \textbf{Interface} & \textbf{Broche}\\ \midrule\endhead
+1 & ESP32-S3-DevKitC-1 \textbf{N16R8} (16~Mo Flash, 8~Mo PSRAM) & SoC, Wi-Fi, IA & -- & --\\
+2 & MPU6050 & choc, freinage, mouvement & I\textsuperscript{2}C 400~kHz & SDA 8, SCL 9, INT 4\\
+3 & DHT22 & température, humidité & 1-wire & 6 (17 sur Wokwi)\\
+4 & MQ-7 & monoxyde de carbone & analogique & 1 (ADC1)\\
+5 & LDR GL5528 + 10~k$\Omega$ & luminosité, feux automatiques & analogique & 2 (ADC1)\\
+6 & Pont 100~k$\Omega$ / 22~k$\Omega$ & tension batterie 12~V & analogique & 3 (ADC1)\\
+7 & HC-SR04 & distance de stationnement & GPIO & TRIG 15, ECHO 16\\
+8 & PIR HC-SR501 & présence, réveil & GPIO (RTC) & 5\\
+9 & Optocoupleur PC817 & contact moteur, réveil & GPIO (RTC) & 7\\
+10 & GPS NEO-6M & position, vitesse, heure & UART1 9600 & RX 18, TX 17\\
+11 & Buzzer & alarmes & LEDC PWM & 38\\
+12 & LED RGB & état & LEDC PWM & 39, 40, 41\\
+13 & Module relais & ventilation & GPIO & 42\\
+14 & MOSFET / relais & feux & GPIO & 21\\
+15 & LM2596 12~V \fl{} 5~V & alimentation depuis la batterie & -- & --\\
+\bottomrule
+\end{longtable}
+Les capteurs de réveil (PIR, contact, INT du MPU6050) sont câblés sur des \textbf{GPIO RTC}, seuls utilisables comme source
+de réveil \code{ext1} en deep sleep.
+
+\begin{figure}[H]\centering\includegraphics[width=0.62\linewidth]{wokwi_sim.jpg}
+\caption{Le circuit simulé sur Wokwi pendant le scénario « fuite de CO » : l'OLED affiche \code{CO\_ALERT CO 44 ppm}, la LED
+est rouge, le relais de ventilation est actif ; le moniteur série trace le scénario et l'événement.}\label{fig:wokwi}\end{figure}
+
+\subsection{Architecture logicielle}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{archi.pdf}
+\caption{Architecture complète : carte, nœuds edge, cloud. Tout communique uniquement par MQTT, sous la racine
+\code{sentinel/<id\_appareil>/}.}\end{figure}
+\textbf{Principe de conception :} la carte réelle, le jumeau Python et la simulation Wokwi parlent exactement le même
+protocole. Ils sont donc \textbf{interchangeables} vis-à-vis du tableau de bord, de la fusion, de l'IA et d'Alexa.
+
+\subsection{Contrat MQTT (extrait)}
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}p{8cm}}
+\toprule \textbf{Sens} & \textbf{Topic} & \textbf{QoS / R} & \textbf{Contenu}\\ \midrule\endhead
+Appareil \fl{} monde & \code{status} & 1 / retenu & \code{online}, version, mode d'énergie ; LWT \code{\{"online":false\}}\\
+ & \code{telemetry} & 0 & température, humidité, CO, accélération, distance, lux, GPS, vitesse, batterie, actionneurs\\
+ & \code{event} & 1 & \code{\{"type":"CRASH","severity":3,"msg":...\}}\\
+ & \code{config/state} & 1 / retenu & configuration complète (sans le mot de passe Wi-Fi)\\
+ & \code{history/data} & 1 & lignes de l'historique Flash, par paquets\\
+ & \code{scenario} & 0 & scénario guidé en cours : nom, temps, étape, narration\\
+ & \code{ack} & 1 & accusé de réception d'une commande (\code{req\_id})\\
+Monde \fl{} appareil & \code{cmd} & 1 & \code{buzzer}, \code{led}, \code{fan}, \code{lights}, \code{arm}, \code{disarm}, \code{locate},
+\code{sleep}, \code{reboot}, \code{scenario}\\
+ & \code{config/set}, \code{config/get} & 1 & modification partielle validée et persistée en NVS / relecture\\
+ & \code{history/get} & 1 & \code{\{from, to, limit\}}\\
+ & \code{ai/infer}, \code{ai/list} & 1 & YOLO sur une image stockée (\code{file}) ou envoyée (\code{image\_b64})\\
+Edge \fl{} monde & \code{ai/result}, \code{risk}, \code{alert/notify}, \code{vision/*} & 0--1 & détections et commande, indice de
+risque, alerte secours, sorties de la vision\\
+\bottomrule
+\end{longtable}
+
+\begin{tabularx}{\linewidth}{>{\ttfamily}lX>{\centering\arraybackslash}p{1.4cm}}
+\toprule \textrm{\textbf{Événement}} & \textbf{Condition (seuils par défaut, tous modifiables à distance)} & \textbf{Gravité}\\ \midrule
+CRASH & $\lVert a\rVert$ > \code{crash\_g} (3~g) & 3\\
+HARSH\_BRAKE & décélération > \code{brake\_g} (0,45~g) & 1\\
+CO\_ALERT & CO > \code{co\_ppm\_max} (35~ppm) & 3\\
+HEATSTROKE\_RISK & moteur coupé $\wedge$ présence $\wedge$ T > \code{heat\_c} (35~°C) & 3\\
+THEFT & armé $\wedge$ (PIR $\vee$ mouvement), après 10~s de délai de sortie & 2\\
+PARK\_PROXIMITY & moteur allumé $\wedge$ vitesse < 8~km/h $\wedge$ distance < \code{park\_cm} (40~cm) & 1\\
+LOW\_BATTERY & $V_{batt}$ < 11,6~V & 1\\
+AI\_COMMAND & commande issue de l'inférence YOLO & 1\\
+\bottomrule
+\end{tabularx}
+
+% ------------------------------------------------------------------ 4
+\section{Modélisation}
+\subsection{Cas d'utilisation}
+\begin{figure}[H]\centering\includegraphics[width=0.8\linewidth]{usecase.pdf}\caption{Diagramme de cas d'utilisation.}\end{figure}
+
+\subsection{Boucle principale du firmware}
+\begin{figure}[H]\centering\includegraphics[height=0.55\textheight]{activity.pdf}\caption{Diagramme d'activité de la boucle principale.}\end{figure}
+
+\subsection{Modes d'énergie}
+\begin{figure}[H]\centering\includegraphics[width=0.85\linewidth]{states.pdf}\caption{Diagramme d'états des modes d'énergie.}\end{figure}
+
+\subsection{Séquences}
+\begin{figure}[H]\centering\includegraphics[width=0.82\linewidth]{seq_ai.pdf}\caption{Commande IA lancée depuis le tableau de bord (firmware ESP-DL).}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.72\linewidth]{seq_cfg.pdf}\caption{Configuration et historique à distance.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.85\linewidth]{seq_fusion.pdf}\caption{Fusion edge : vision + capteurs \fl{} indice de risque et action.}\end{figure}
+
+% ------------------------------------------------------------------ 5
+\section{Acquisition et traitement des données}\label{sec:acq}
+\begin{itemize}
+  \item \textbf{MPU6050} (±8~g, I\textsuperscript{2}C 400~kHz) lu à 10~Hz : norme $\lVert a\rVert$ en g, choc si > 3~g. Le
+  chemin rapide (10~Hz) est séparé de l'échantillonnage à 1~Hz pour qu'un choc bref ne soit jamais manqué. À l'arrêt, le
+  MPU6050 passe en \emph{cycle mode} avec interruption de mouvement.
+  \item \textbf{DHT22} lu à 1~Hz, lectures invalides (NaN) écartées.
+  \item \textbf{MQ-7} : tension ADC convertie en ppm par la courbe $R_s/R_0$ de la fiche technique, lissée par un filtre
+  exponentiel ($\alpha$ = 0,2). \emph{Limite} : $R_0$ n'est pas étalonné et le cycle de chauffe 5~V / 1,4~V n'est pas
+  appliqué ; la valeur en ppm est donc indicative.
+  \item \textbf{HC-SR04} : impulsion de 10~µs, écho mesuré avec un timeout de 30~ms.
+  \item \textbf{GPS NEO-6M} : trames RMC, position, vitesse et heure UTC (qui horodate aussi l'historique sans NTP).
+  \item \textbf{Frein} : sur Wokwi, le bouton est lu par \textbf{interruption} (front descendant) : un clic plus court que la
+  boucle de 100~ms est quand même pris en compte.
+  \item \textbf{Anti-rebond} : un même type d'événement n'est pas republié pendant 10~s.
+  \item \textbf{Réaction locale prioritaire} : l'action (buzzer, LED, ventilation) est déclenchée \textbf{avant} la
+  publication MQTT, donc indépendamment de la connectivité.
+\end{itemize}
+
+% ------------------------------------------------------------------ 6
+\section{Stockage en mémoire Flash}\label{sec:flash}
+\subsection{Table de partitions (16 Mo, firmware)}
+\begin{tabularx}{\linewidth}{lllllX}
+\toprule \textbf{Nom} & \textbf{Type} & \textbf{Sous-type} & \textbf{Offset} & \textbf{Taille} & \textbf{Usage}\\ \midrule
+nvs & data & nvs & 0x9000 & 24~Ko & configuration (blob), compteurs\\
+phy\_init & data & phy & 0xF000 & 4~Ko & calibration RF\\
+factory & app & factory & 0x10000 & 7~Mo & firmware + modèle YOLO11n\\
+storage & data & spiffs & 0x710000 & 8~Mo & historique CSV + images pour l'IA\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Configuration (NVS)}
+La configuration (\code{telemetry\_s}, \code{crash\_g}, \code{heat\_c}, \code{co\_ppm\_max}, \code{park\_cm},
+\code{ai\_min\_score}, identifiants Wi-Fi, URI du broker\dots) est une structure stockée en \textbf{NVS}. Chaque
+\code{config/set} est fusionné avec la configuration courante, \textbf{validé} (bornes identiques dans le firmware, le jumeau et
+Wokwi), écrit, puis republié en \code{config/state} (retenu). Le mot de passe Wi-Fi est accepté en écriture mais jamais
+renvoyé. Démonstration : changer \code{heat\_c}, enregistrer, redémarrer la carte à distance : le moniteur série affiche la
+nouvelle valeur relue depuis la Flash.
+
+\subsection{Historique horodaté}
+Une ligne est ajoutée toutes les 5~s en conduite et toutes les 60~s à l'arrêt :
+\begin{center}\code{ts, temp, hum, co\_ppm, g, dist\_cm, lux, lat, lon, speed\_kmh, occupancy, batt\_v, power\_mode}\end{center}
+Dans le firmware, deux fichiers
+SPIFFS tournent (\code{hist.csv} \fl{} \code{hist.old}), ce qui borne l'espace et répartit l'usure. La table de partitions par
+défaut de Wokwi n'ayant pas de système de fichiers, le croquis simulé garde l'historique dans un \textbf{anneau NVS} (80 lignes),
+derrière la même interface MQTT \code{history/get}.
+
+\shot{history.jpg}{Historique relu depuis la Flash de la carte simulée (\og Récupérer\fg{}) : on y retrouve les scénarios
+joués (température du scénario « enfant oublié », vitesse des scénarios de conduite, pic de CO). Export CSV possible.}
+
+% ------------------------------------------------------------------ 7
+\section{Communication et accès à distance}\label{sec:com}
+\subsection{MQTT}
+Client avec reconnexion automatique, \emph{Last Will} \code{\{"online":false\}} retenu (perte de l'appareil détectée par le
+broker) et statut retenu à la connexion. \textbf{QoS~0} pour la télémétrie (fréquente, tolère les pertes) ; \textbf{QoS~1} pour
+les événements, commandes et configuration, avec accusés \code{ack} corrélés par \code{req\_id}.
+
+\subsection{Tableau de bord web}
+Page statique (HTML/JS, \textbf{mqtt.js} sur WebSocket, Chart.js, Leaflet), utilisable avec n'importe quel broker. Elle
+affiche l'indice de risque, la télémétrie, la carte GPS, la chaîne de décision animée, le panneau d'IA, le journal
+d'événements, les courbes, les commandes, l'éditeur de configuration NVS et l'historique.
+
+\shot{dash_top.jpg}{Haut du tableau de bord connecté à la carte simulée pendant le scénario « conduite de nuit » :
+statut \code{online}, mode \code{ACTIVE}, télémétrie en direct (31~km/h, 20~lux, feux allumés) et position sur la carte.}
+
+\begin{figure}[H]\centering
+\begin{subfigure}[t]{0.41\linewidth}\centering\includegraphics[width=\linewidth]{ctrl.jpg}\caption{Commandes à distance (accusé \code{buzzer} reçu).}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.57\linewidth}\centering\includegraphics[width=\linewidth]{cfg.jpg}\caption{Configuration NVS : lecture et écriture des seuils.}\end{subfigure}
+\caption{Accès distant : commandes et configuration.}\end{figure}
+
+\subsection{Alexa}\label{sec:alexa}
+\code{edge/alexa\_bridge.py} émule des prises \textbf{Belkin WeMo} (découverte SSDP sur UDP~1900, service SOAP
+\code{basicevent}). Alexa découvre localement « car alarm », « car fan », « car lights », « car locator », « car buzzer » ;
+\emph{« Alexa, allume car fan »} devient \code{cmd \{"action":"fan","value":true\}}, sans compte développeur ni skill cloud.
+
+% ------------------------------------------------------------------ 8
+\section{Optimisation de la consommation d'énergie}\label{sec:energie}
+\subsection{Techniques mises en œuvre}
+\begin{enumerate}
+  \item \textbf{DFS + light sleep automatique} : \code{esp\_pm\_configure} (240 / 40~MHz, light sleep) avec FreeRTOS
+  \emph{tickless idle} : le CPU dort dès que toutes les tâches sont bloquées.
+  \item \textbf{Verrou de performance} (\code{ESP\_PM\_CPU\_FREQ\_MAX}) uniquement pendant l'inférence YOLO.
+  \item \textbf{Modem sleep Wi-Fi} : \code{WIFI\_PS\_MIN\_MODEM} en conduite, \code{WIFI\_PS\_MAX\_MODEM} à l'arrêt.
+  \item \textbf{Périodes adaptatives} : télémétrie toutes les 2~s en conduite, 30~s à l'arrêt ; historique 5~s / 60~s.
+  \item \textbf{Deep sleep à l'arrêt} : réveil \code{ext1} (PIR, INT du MPU6050 ou contact) et \textbf{timer}
+  \code{park\_wake\_s} (300~s) pour un contrôle périodique ; état utile conservé en \code{RTC\_DATA\_ATTR}.
+  \item \textbf{Capteurs en basse consommation} : MPU6050 en cycle mode, LED à 25~\%, OLED redessiné seulement quand son
+  contenu change.
+\end{enumerate}
+
+\subsection{Bilan attendu et protocole de mesure}
+Mesure prévue : ampèremètre ou INA219 en série sur l'alimentation 5~V, moyenne sur 60~s par mode.
+
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{3.2cm}X}
+\toprule \textbf{Mode} & \textbf{Courant attendu*} & \textbf{Commentaire}\\ \midrule
+Actif, Wi-Fi, 240~MHz & 80--120~mA & pics de 300~mA en émission\\
+Conduite avec DFS + modem sleep & 20--40~mA & moyenne\\
+Inférence YOLO11n & $\approx$150--200~mA pendant $\approx$1~s & CPU 240~MHz, PSRAM\\
+Deep sleep (SoC seul) & 10--20~µA & RTC + ext1\\
+Capteurs de réveil seuls & $\approx$0,1~mA & PIR $\approx$60~µA, MPU6050 en cycle $\approx$10~µA\\
+Chauffage du MQ-7 & $\approx$150~mA & poste dominant s'il reste alimenté\\
+\bottomrule
+\end{tabularx}
+{\small * Valeurs des fiches techniques ; \textbf{à confirmer par la mesure sur carte réelle}, qui n'a pas pu être faite.}
+
+\textbf{Autonomie à l'arrêt} (batterie de 60~Ah) : $\approx$1~mA en moyenne donne 24~mAh par jour (0,04~\% de la batterie) ;
+sans deep sleep ($\approx$30~mA) 1,2~\% par jour ; avec le MQ-7 sous tension ($\approx$150~mA) 6~\% par jour, soit 42~\% en
+une semaine. \textbf{Conséquence :} le deep sleep n'a d'intérêt que si les capteurs 5~V gourmands sont coupés par un MOSFET
+en stationnement (perspective).
+
+\textbf{Sur Wokwi :} la commande \og Deep sleep\fg{} affiche « DEEP SLEEP » sur l'OLED, éteint la LED et publie le statut
+retenu \code{DEEP\_SLEEP}. L'ESP32-S3 de Wokwi ne reste cependant pas endormi : le simulateur le redémarre par le
+chien de garde au bout de quelques secondes. Le croquis le détecte (drapeau en NVS) et annonce \code{wake=sleep-end}. Le
+réveil par le PIR ne peut donc être montré que sur une carte réelle.
+
+% ------------------------------------------------------------------ 9
+\section{IA : détection de commande par YOLO11n}\label{sec:ia}
+\subsection{Chaîne dans le firmware (\code{firmware/main/ai\_cmd.cpp})}
+\begin{enumerate}
+  \item \code{ai/infer \{"file":"stop.jpg"\}} : lecture de \code{/spiffs/img/stop.jpg} dans un tampon \textbf{PSRAM}.
+  \item Décodage JPEG logiciel en RGB888.
+  \item \textbf{YOLO11n} (COCO, 80 classes) \textbf{quantifié int8} exécuté par ESP-DL ; modèle chargé une fois depuis la Flash.
+  \item Filtrage par \code{ai\_min\_score}, puis correspondance \textbf{classe \fl{} commande} par priorité.
+  \item Exécution de la commande, publication de \code{ai/result} et d'un événement \code{AI\_COMMAND}.
+\end{enumerate}
+
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{4.4cm}>{\ttfamily}p{4.2cm}X}
+\toprule \textbf{Classe COCO} & \textrm{\textbf{Commande}} & \textbf{Action}\\ \midrule
+stop sign & STOP & buzzer + LED rouge\\
+person & PEDESTRIAN\_ALERT & buzzer + LED rouge\\
+dog, cat & PET\_IN\_CAR & ventilation + LED bleue\\
+cell phone & PHONE\_WARNING & LED bleue\\
+car, truck, bus, motorcycle & VEHICLE\_AHEAD & LED jaune\\
+traffic light & SLOW & LED jaune\\
+bottle, wine glass & DRINK\_WARNING & LED rouge\\
+\bottomrule
+\end{tabularx}
+\textbf{Priorité :} \code{STOP}, puis \code{PEDESTRIAN\_ALERT}, \code{PET\_IN\_CAR}, \code{PHONE\_WARNING},
+\code{VEHICLE\_AHEAD}, \code{SLOW} et enfin \code{DRINK\_WARNING}.
+
+\subsection{Pourquoi l'ESP32-S3 N16R8 ?}
+\begin{itemize}
+  \item \textbf{Instructions vectorielles} (SIMD 128 bits) propres à l'ESP32-S3, exploitées par ESP-DL pour les convolutions int8.
+  \item \textbf{PSRAM de 8~Mo} indispensable : une image décodée (320×320×3 $\approx$ 300~Ko) plus les activations dépassent la
+  SRAM interne (512~Ko).
+  \item \textbf{Flash de 16~Mo} : l'image applicative mesurée fait 5,2~Mo (modèle int8 $\approx$2,8~Mo) dans une partition de
+  7~Mo, et 8~Mo restent pour SPIFFS.
+  \item \textbf{Énergie} : la fréquence n'est forcée à 240~MHz que pendant le calcul.
+\end{itemize}
+
+\subsection{Dans la démonstration : YOLO11n sur le nœud edge}
+Wokwi ne simule ni la PSRAM octale ni ESP-DL. Dans la démonstration, l'inférence est donc confiée au PC (\code{edge/ai\_edge.py},
+ONNX Runtime), qui renvoie la commande à la carte simulée par MQTT \textbf{avec la même table classe \fl{} commande que le
+firmware} (vérifiée par un test automatique). Le panneau d'IA du tableau de bord montre les quatre étapes : image \fl{}
+détections YOLO (boîtes, classes, confiances, latence) \fl{} règle \fl{} commandes envoyées à la carte et \textbf{acquittées}.
+On peut analyser une image stockée ou \textbf{ajouter n'importe quelle photo} (bouton ou glisser-déposer).
+
+\shot{ai_stop.jpg}{Image stockée \code{stop.jpg} : panneau STOP détecté, commande \code{STOP} ; la carte simulée acquitte
+\code{buzzer} et \code{led red}. Inférence YOLO11n en 115~ms sur le CPU du PC.}
+\shot{ai_upload.jpg}{Photo importée depuis le PC : 4 objets (un bus, trois personnes). La règle de priorité retient
+\code{PEDESTRIAN\_ALERT} plutôt que \code{VEHICLE\_AHEAD}. Inférence en 151~ms.}
+
+Le même modèle peut être lancé seul, en ligne de commande, avec la bibliothèque Ultralytics :
+\begin{lstlisting}
+> python vision/yolo_detect.py vision/images/bus.jpg --show
+bus.jpg: 4 object(s) in 406 ms
+  bus            85%  box x=27 y=229 w=775 h=509  -> VEHICLE_AHEAD
+  person         81%  box x=51 y=394 w=189 h=513  -> PEDESTRIAN_ALERT
+  person         80%  box x=219 y=399 w=125 h=454  -> PEDESTRIAN_ALERT
+  person         73%  box x=669 y=393 w=140 h=480  -> PEDESTRIAN_ALERT
+command for the car: PEDESTRIAN_ALERT
+annotated image: vision\images\bus_yolo.jpg
+\end{lstlisting}
+
+\begin{tabularx}{\linewidth}{lXl>{\raggedleft\arraybackslash}p{3cm}}
+\toprule \textbf{Image} & \textbf{Détection principale} & \textbf{Commande} & \textbf{Latence ONNX (CPU)}\\ \midrule
+stop.jpg & stop sign 0,948 & STOP & $\approx$20~ms\\
+bus.jpg & bus 0,846, person 0,811 & PEDESTRIAN\_ALERT & 21~ms\\
+pedestrians.jpg & person 0,89 & PEDESTRIAN\_ALERT & 17~ms\\
+empty\_road.jpg & -- & NONE & 18~ms\\
+\bottomrule
+\end{tabularx}
+{\small Mesures du jumeau \code{vision/command\_ai.py} (2 décembre), modèle déjà chargé. Dans le tableau de bord, la latence
+affichée inclut le prétraitement de l'image complète (115 à 151~ms).}
+
+% ------------------------------------------------------------------ 10
+\section{Vision par ordinateur avancée (edge)}
+\subsection{Dashcam (\code{vision/road\_cv.py})}
+Détection YOLO11n (véhicules, piétons, deux-roues), suivi multi-objets \textbf{ByteTrack}, distance monoculaire par modèle
+sténopé ($d = H_{\textrm{réelle}}\cdot f / h_{\textrm{pixels}}$, hauteur de référence par classe), \textbf{temps avant collision} par régression
+de la distance sur une fenêtre glissante, alerte de collision si TTC < 2,5~s ou $d$ < 6~m, détection de voie (masque HLS,
+Canny, Hough). $\approx$17--20~images/s sur CPU ; sur la vidéo de démonstration, l'alerte se déclenche à 9~m avec un TTC de 2,2~s.
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{road_normal.jpg}\caption{Situation normale.}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{road_fcw.jpg}\caption{Alerte de collision.}\end{subfigure}
+\caption{Sorties de \code{road\_cv.py} sur la vidéo de démonstration.}\end{figure}
+
+\subsection{Caméra conducteur (\code{vision/driver\_cv.py})}
+YOLO11n-pose (points clés du visage), orientation de la tête (« regard détourné » si |lacet| > 30° pendant plus de 2~s),
+yeux fermés (cascade de Haar), \textbf{PERCLOS} sur 20~s (somnolence si > 0,25), téléphone près de la tête.
+
+\subsection{Fusion et indice de risque (\code{edge/fusion.py})}
+Somme bornée à 100 de facteurs pondérés : vitesse au-delà de 50~km/h, PERCLOS, téléphone ou regard détourné, collision ou
+TTC, sortie de voie, nuit, CO, chaleur avec occupant, et événements récents (poids décroissant sur 30~s). Niveau
+\textbf{LOW} < 40 $\le$ \textbf{MEDIUM} < 70 $\le$ \textbf{HIGH}, avec un conseil. La fusion \textbf{agit} aussi : commande
+buzzer et LED en cas de somnolence ou de risque de collision, et publie \code{alert/notify} (contacts d'urgence, position GPS)
+en cas de CRASH.
+
+% ------------------------------------------------------------------ 11
+\section{ESP-IDF et système de build CMake}\label{sec:idf}
+\subsection{Installation et utilisation (VS Code)}
+\begin{enumerate}
+  \item Installer VS Code et l'extension \textbf{Espressif IDF} ; \emph{Configure ESP-IDF Extension}, mode Express, version v5.4.x.
+  \item Ouvrir \code{firmware/}, \emph{Set Espressif Device Target} \fl{} \textbf{esp32s3}.
+  \item \emph{SDK Configuration Editor} (menuconfig), menu \textbf{SentinelDrive} : Wi-Fi, broker, identifiant, IA.
+  \item \textbf{Build}, \textbf{Flash}, \textbf{Monitor} ; \code{idf.py -p COM5 flash monitor} flashe aussi la partition SPIFFS.
+\end{enumerate}
+Build reproductible sans installation locale (utilisé en intégration continue) :
+\begin{lstlisting}
+docker run --rm -v $PWD/firmware:/project -w /project espressif/idf:v5.4.1 idf.py set-target esp32s3 build
+\end{lstlisting}
+
+\subsection{Fonctionnement du méta-build}
+\begin{figure}[H]\centering\includegraphics[height=0.5\textheight]{cmake.pdf}\caption{Du \code{CMakeLists.txt} à l'image flashée.}\end{figure}
+\begin{itemize}
+  \item \code{project.cmake} d'ESP-IDF découvre les composants, résout leurs dépendances (\code{REQUIRES}), applique la
+  configuration \textbf{Kconfig} et génère les fichiers \textbf{Ninja}.
+  \item \code{Kconfig.projbuild} ajoute le menu « SentinelDrive » ; \code{sdkconfig.defaults} fixe Flash 16~Mo, PSRAM octale,
+  gestion d'énergie, tickless idle et la table de partitions.
+  \item Le \textbf{Component Manager} télécharge \code{espressif/coco\_detect} (YOLO11n + ESP-DL) et \code{esp\_new\_jpeg}.
+  \item La fonction CMake \code{spiffs\_create\_partition\_image} génère l'image \code{storage.bin} de la partition SPIFFS
+  et l'ajoute à la commande \code{idf.py flash}.
+\end{itemize}
+Résultat : image applicative de 0x532650 octets ($\approx$5,2~Mo) dans une partition de 7~Mo (26~\% libre).
+
+% ------------------------------------------------------------------ 12
+\section{Démonstration sur Wokwi}\label{sec:demo}
+\subsection{Organisation}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{demo.pdf}
+\caption{Ce qui tourne où pendant la démonstration.}\end{figure}
+
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}X}
+\toprule \textbf{Élément} & \textbf{Rôle}\\ \midrule
+\code{wokwi/sketch.ino} & croquis Arduino-ESP32 sur un ESP32-S3 simulé : mêmes capteurs, mêmes règles, même contrat MQTT,
+configuration en NVS, historique en anneau NVS, OLED d'état\\
+\code{wokwi/diagram.json} & le circuit : MPU6050, DHT22, HC-SR04, potentiomètre (MQ-7), LDR, PIR, interrupteur de contact,
+bouton de frein, buzzer, LED RGB, relais, LED des feux, OLED SSD1306\\
+\code{run\_wokwi\_demo.ps1} & lance en arrière-plan la fusion, le nœud d'IA et le serveur du tableau de bord, et affiche leurs
+journaux dans la même fenêtre (une couleur par programme ; Ctrl+C arrête tout)\\
+\code{broker.emqx.io} & broker MQTT public (TCP 1883 pour la carte, WebSocket sécurisé 8084 pour le navigateur)\\
+\bottomrule
+\end{tabularx}
+
+\begin{lstlisting}
+> ./run_wokwi_demo.ps1
+[fusion] started (PID 27964)
+[ai] started (PID 23128)
+[web] started (PID 51776)
+Dashboard: http://localhost:8080/?broker=wss://broker.emqx.io:8084/mqtt&device=sd-wokwi
+[fusion] running
+[ai] ready: answering sentinel/sd-wokwi/ai/infer on broker.emqx.io
+[fusion] CRASH -> emergency notification published
+[fusion] risk 99.0 HIGH {'speed': 0, 'ev_crash': 99.0}
+\end{lstlisting}
+
+Écarts avec la carte réelle : pas de GPS dans Wokwi (position et vitesse simulées sur une boucle dans Tunis quand le moteur
+tourne) ; MQ-7 remplacé par un potentiomètre ; YOLO sur le PC ; deep sleep interrompu par le simulateur (section
+\ref{sec:energie}) ; DHT22 sur la broche 17 (le modèle Wokwi ne fonctionne pas sur la broche 6).
+
+\subsection{Scénarios guidés et chaîne de décision}
+Manipuler les curseurs de Wokwi reste possible à tout moment. Pour une démonstration rapide et reproductible, la commande
+MQTT \code{scenario} demande à la carte de \textbf{rejouer des valeurs de capteurs scriptées}. Tout ce qui suit (règles,
+alarmes, actionneurs, messages MQTT) est le code normal du croquis : la démonstration montre les vraies réactions. Le
+tableau de bord affiche alors trois colonnes animées : les \textbf{capteurs} (valeurs qui défilent, seuil marqué), les
+\textbf{règles} du firmware (la règle qui se déclenche passe au rouge) et les \textbf{actionneurs} (qui s'allument), reliés par
+des fils animés, avec la narration de chaque étape.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\centering\arraybackslash}p{1.8cm}}
+\toprule \textbf{Scénario} & \textbf{Valeurs injectées} & \textbf{Réaction attendue} & \textbf{Déclenché après*}\\ \midrule\endhead
+Enfant oublié & moteur coupé, PIR à 2~s, température 27 \fl{} 42~°C & \code{HEATSTROKE\_RISK}, buzzer, LED rouge, ventilateur & 10~s\\
+Fuite de CO & moteur allumé, CO 3 \fl{} 90~ppm puis retour & \code{CO\_ALERT}, ventilation forcée, buzzer & 7~s\\
+Accident & conduite, pic de 4,6~g pendant 1~s, arrêt & \code{CRASH}, alarme, \code{alert/notify}, risque 99 HIGH & 7~s\\
+Freinage d'urgence & conduite $\approx$45~km/h, appui frein à 6~s & \code{HARSH\_BRAKE} & 9~s\\
+Stationnement & moteur allumé, distance 300 \fl{} 15~cm & ralentissement à 5~km/h puis \code{PARK\_PROXIMITY} & 20~s\\
+Vol & armement à 0,5~s, intrusion à 11,5~s, désarmement & LED bleue, puis \code{THEFT} (alarme + feux) & 14~s\\
+Nuit & conduite, luminosité 400 \fl{} 20~lux & feux allumés automatiquement & 10~s\\
+\bottomrule
+\end{longtable}
+{\small * Temps réel mesuré le 7 décembre 2026 entre le clic sur le tableau de bord et l'apparition de la réaction, avec la
+simulation Wokwi au premier plan.}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{flow_hot.jpg}
+\caption{Scénario « enfant oublié » : température 38,4~°C, présence détectée, moteur coupé \fl{} la règle
+\code{HEATSTROKE\_RISK} est déclenchée \fl{} buzzer, LED rouge et ventilateur activés.}\label{fig:hot}\end{figure}
+\shot{flow_co.jpg}{Scénario « fuite de CO » : 63~ppm > 35~ppm \fl{} \code{CO\_ALERT} \fl{} ventilation, buzzer, LED rouge.}
+\shot{flow_crash.jpg}{Scénario « accident » : 4,58~g mesurés sur le MPU6050 \fl{} \code{CRASH} \fl{} buzzer et LED rouge ;
+l'alerte est publiée.}
+
+\begin{figure}[H]\centering
+\begin{subfigure}[t]{0.4\linewidth}\centering\includegraphics[width=\linewidth]{risk.jpg}\caption{Indice de risque juste après le choc.}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.5\linewidth}\centering\includegraphics[width=\linewidth]{events.jpg}\caption{Journal d'événements.}\end{subfigure}
+\caption{Réaction de la fusion à l'accident : 92/100, niveau HIGH, conseil associé.}\end{figure}
+
+\shot{flow_night.jpg}{Scénario « nuit » : luminosité 20~lux < 80 avec le moteur allumé \fl{} feux automatiques.}
+
+\subsection{Déroulé de la validation}
+\begin{enumerate}
+  \item Ouvrir le projet Wokwi, démarrer la simulation (connexion Wi-Fi puis MQTT visibles dans le moniteur série).
+  \item Lancer \code{./run\_wokwi\_demo.ps1} : le tableau de bord passe à \code{online}.
+  \item Jouer les scénarios, puis manipuler un capteur à la main (par exemple le DHT22) pour montrer que la logique est la même.
+  \item Commandes à distance (localiser, buzzer, armer), modification d'un seuil, redémarrage : valeur relue depuis la NVS.
+  \item Panneau d'IA : image stockée puis photo quelconque ; si besoin, \code{yolo\_detect.py} en ligne de commande.
+  \item Historique : \og Récupérer\fg{} puis export CSV.
+\end{enumerate}
+
+% ------------------------------------------------------------------ 13
+\section{Qualité : tests et intégration continue}\label{sec:qualite}
+Une suite de \textbf{60 tests \code{pytest}} est exécutée à chaque \code{git push} par GitHub Actions. En local, sans broker
+Mosquitto, 54 passent et les 6 tests d'intégration sont ignorés (ils demandent un broker sur \code{localhost:1883}, présent
+dans le runner de CI).
+
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.3cm}X}
+\toprule \textbf{Catégorie} & \textbf{Vérifications}\\ \midrule
+Unitaires & validation de la configuration (bornes, types, NaN) ; priorité des commandes IA ; inférence ONNX sur 4 images ;
+indice de risque (calme \fl{} LOW, somnolence + vitesse \fl{} HIGH, CRASH \fl{} alerte, plafond à 100, décroissance)\\
+Contrat (anti-dérive) & mêmes bornes de configuration dans le firmware, le jumeau et Wokwi ; mêmes topics et actions partout ;
+table classe \fl{} commande identique entre \code{ai\_cmd.cpp} et \code{command\_ai.py} ; toute donnée MQTT affichée est
+échappée (anti-XSS)\\
+Intégration & jumeau + fusion sur un vrai broker : télémétrie, risque, commandes et \code{ack}, configuration (valeur
+invalide rejetée), historique, \code{ai/infer}, refus d'un chemin \code{../}\\
+CI & lint \code{ruff} + tests ; \textbf{compilation du firmware ESP-IDF v5.4.1 pour l'ESP32-S3} ; construction de la pile cloud\\
+\bottomrule
+\end{tabularx}
+
+Le croquis Wokwi est en plus compilé localement avec \code{arduino-cli} (cible \code{esp32:esp32:esp32s3}) avant chaque
+envoi sur Wokwi : 78~\% de la Flash programme, 13~\% de la RAM.
+
+% ------------------------------------------------------------------ 14
+\section{Déploiement cloud sur AWS}
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{aws.pdf}\caption{Pile déployée sur une instance EC2.}\end{figure}
+\begin{itemize}
+  \item \textbf{EC2 t3.micro} (Amazon Linux 2023, eu-north-1), \emph{security group} limité (80, 443, 1883 ; 22 réservé à
+  l'administrateur), IMDSv2 obligatoire.
+  \item \code{deploy/user-data.sh} installe Docker et lance \code{docker compose} (Caddy, Mosquitto, jumeau + YOLO ONNX, fusion).
+  \item \textbf{HTTPS sans nom de domaine} : \code{51-20-54-223.sslip.io} et certificat Let's Encrypt obtenu par Caddy.
+  \item \textbf{Sécurité MQTT} : clients anonymes en lecture seule ; écriture réservée aux comptes \code{operator} et
+  \code{device}, mots de passe générés au déploiement et jamais versionnés.
+  \item PyTorch étant trop lourd pour 1~Go de RAM, YOLO11n est exporté en \textbf{ONNX} (10~Mo).
+  \item Coût : 0~€ dans l'offre gratuite, sinon $\approx$9~\$/mois.
+\end{itemize}
+URL de démonstration (en ligne le 7 décembre 2026) : \url{https://51-20-54-223.sslip.io/?device=sd-cloud}
+
+% ------------------------------------------------------------------ 15
+\section{Difficultés rencontrées et solutions}
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\toprule \textbf{Difficulté} & \textbf{Cause} & \textbf{Solution}\\ \midrule\endhead
+Simulation Wokwi lente ou qui « gèle » & Chrome ralentit un onglet caché ou une fenêtre couverte : la simulation tombe à 10--35~\%
+et la connexion MQTT expire & fenêtre Wokwi visible (86--88~\% de vitesse mesurés), scénarios raccourcis d'environ 30~\%,
+compilation mise en cache par Wokwi après la première fois\\
+Fusion figée après le premier accident & message de journal contenant « \fl{} », écrit dans un fichier en encodage Windows
+cp1252 : l'exception tuait le fil MQTT ; l'indice restait à 0 & sorties forcées en UTF-8 dans \code{edge/common.py} et dans le
+lanceur\\
+Présence « qui fuit » d'un scénario à l'autre & la présence PIR est mémorisée 60~s & présence remise à zéro au début et à la
+fin de chaque scénario\\
+Clics de frein manqués & clic plus court que la boucle de 100~ms & lecture par interruption (front descendant)\\
+Accusé de redémarrage perdu & la carte redémarrait avant l'envoi & attente de l'envoi (1~s) avant \code{ESP.restart()}\\
+Deep sleep sur Wokwi & l'ESP32-S3 simulé est redémarré par le chien de garde & drapeau en NVS, \code{wake=sleep-end},
+limite documentée\\
+Commandes MQTT perdues (Wokwi) & ArduinoJson en mode \emph{zero-copy} sur le tampon de PubSubClient, écrasé par la publication
+suivante & copie forcée du message avant traitement\\
+Wi-Fi bloqué dans Wokwi & table de partitions personnalisée & partitions par défaut et historique en anneau NVS\\
+Avertissement traité comme erreur (build IDF) & \code{snprintf} vers un tampon jugé trop petit & tampon agrandi et option ciblée\\
+XSS possible dans le tableau de bord & données MQTT insérées sans échappement & échappement systématique + test automatique\\
+PyTorch trop lourd pour t3.micro & 1~Go de RAM & export ONNX + ONNX Runtime\\
+\bottomrule
+\end{longtable}
+
+% ------------------------------------------------------------------ 16
+\section{Conclusion et perspectives}
+SentinelDrive couvre le cahier des charges : acquisition et traitement multi-capteurs, stockage Flash de la configuration et
+de l'historique horodaté, accès distant temps réel avec configuration à distance, optimisation énergétique, intégration
+d'Alexa, développement sous ESP-IDF / CMake et détection de commande par YOLO-nano. Sans matériel, la démonstration repose sur
+une simulation Wokwi qui échange de vrais messages MQTT avec le tableau de bord, la fusion et le nœud d'IA ; les scénarios
+guidés et la vue « capteurs \fl{} règles \fl{} actionneurs » rendent chaque décision visible.
+
+\textbf{Travaux restants :} flasher le firmware sur une ESP32-S3 N16R8 et exécuter YOLO avec ESP-DL sur la puce ; mesurer
+les courants (section~\ref{sec:energie}) ; tester Alexa avec un Echo réel ; étalonner le MQ-7.
+
+\textbf{Perspectives :} MOSFET coupant les capteurs 5~V en stationnement ; caméra OV2640 pour une capture en direct sur la
+carte ; TLS sur MQTT ; mises à jour OTA ; application mobile avec notifications ; passerelle LTE-M ; modèle spécialisé
+(panneaux tunisiens, gestes du conducteur).
+
+% ------------------------------------------------------------------ annexes
+\appendix
+\section{Organisation du dépôt}
+\begin{lstlisting}
+firmware/    ESP-IDF v5.4 (ESP32-S3) : main/*.c, ai_cmd.cpp, partitions.csv, sdkconfig.defaults, spiffs_image/
+wokwi/       sketch.ino, diagram.json, libraries.txt (démonstration simulée)
+simulator/   jumeau numérique Python (scénarios, Flash émulée)
+edge/        fusion.py, ai_edge.py, alexa_bridge.py, common.py
+vision/      command_ai.py, yolo_detect.py, road_cv.py, driver_cv.py, images/, models/yolo11n.onnx
+dashboard/   console web (MQTT/WebSocket)
+deploy/      docker-compose (Caddy, Mosquitto, jumeau, fusion), aws.sh, user-data.sh
+docs/        mqtt-contract.md, hardware.md, rapport/
+tests/       60 tests pytest (unitaires, contrat, intégration)
+\end{lstlisting}
+
+\section{Démarrage rapide}
+\begin{lstlisting}
+pip install -r requirements.txt
+./run_wokwi_demo.ps1                                   # fusion + IA + tableau de bord (Wokwi)
+python vision/yolo_detect.py vision/images/bus.jpg --show
+python simulator/device_sim.py                         # jumeau, si pas de Wokwi
+\end{lstlisting}
+
+\section{Références}
+\begin{itemize}
+  \item Espressif, \emph{ESP32-S3 Technical Reference Manual} et \emph{ESP-IDF Programming Guide v5.4} (Power Management,
+  Sleep Modes, NVS, SPIFFS, Build System) ; \emph{ESP-DL} et composant \code{coco\_detect}.
+  \item Ultralytics, \emph{YOLO11} ; Zhang et al., \emph{ByteTrack}, ECCV 2022.
+  \item Wierwille et al., \emph{PERCLOS: A Valid Psychophysiological Measure of Alertness}, FHWA, 1994.
+  \item OASIS, \emph{MQTT Version 3.1.1} ; Eclipse Mosquitto ; Wokwi, documentation ESP32 et passerelle IoT.
+  \item McLaren C., Null J., Quinn J., \emph{Heat stress from enclosed vehicles}, Pediatrics 116(1), 2005.
+  \item Hanwei Electronics, fiche technique du capteur MQ-7.
+\end{itemize}
+
+\clearpage
+\section{Lexique}
+\begin{tabularx}{\linewidth}{>{\bfseries}p{3.2cm}X}
+\toprule Terme & Signification\\ \midrule
+MQTT, broker, topic & protocole publication/abonnement ; serveur qui redistribue les messages ; « adresse » d'un message\\
+QoS 0 / 1 & au plus une fois / au moins une fois (avec accusé)\\
+Message retenu, LWT & dernier message gardé par le broker ; message publié à la place d'un appareil déconnecté brutalement\\
+NVS, SPIFFS, PSRAM & stockage clé-valeur en Flash ; petit système de fichiers en Flash ; RAM externe de 8~Mo\\
+DFS, light / deep sleep & baisse de fréquence ; sommeil léger (RAM conservée) / profond (redémarrage au réveil)\\
+YOLO11n, int8, ONNX & détecteur d'objets « nano » ; calcul en entiers 8 bits ; format standard d'échange de modèles\\
+PERCLOS, TTC & part du temps yeux fermés ; temps avant collision\\
+Jumeau numérique & programme qui se comporte, vu du réseau, comme la carte réelle\\
+Edge & calcul fait près de la source (PC du véhicule) plutôt que dans le cloud\\
+\bottomrule
+\end{tabularx}
+
+\end{document}

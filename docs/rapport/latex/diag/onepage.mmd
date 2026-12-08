@@ -1,0 +1,6 @@
+flowchart LR
+  S["Capteurs<br/>choc · température · CO<br/>présence · distance · GPS"] --> E["ESP32-S3<br/>compare aux seuils<br/>enregistre en Flash"]
+  E --> A["Actionneurs<br/>buzzer · LED RGB<br/>ventilateur · feux"]
+  E <-- "MQTT sur Wi-Fi<br/>mesures, alertes / commandes" --> B[("Broker MQTT<br/>AWS")]
+  B <-- "WebSocket (HTTPS)" --> D["Tableau de bord web<br/>PC / téléphone"]
+  C["Caméras + PC (edge)<br/>somnolence · collision"] -- MQTT --> B

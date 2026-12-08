@@ -11,7 +11,7 @@ Full report (FR): [docs/rapport/rapport.md](docs/rapport/rapport.md) · PDF: [do
 |---|---|---|
 | Firmware | `firmware/` | ESP-IDF v5.4, ESP32-S3: sensors, NVS + SPIFFS, MQTT, deep/light sleep, YOLO11n on images in flash |
 | Digital twin | `simulator/` | Same MQTT behaviour as the board, with scenarios (crash, forgotten child, CO, theft…) |
-| Edge brain | `edge/` | Risk-score fusion + auto actions, Alexa bridge |
+| Edge brain | `edge/` | Risk-score fusion + auto actions, Alexa bridge, YOLO edge node for the Wokwi board |
 | Advanced CV | `vision/` | Driver drowsiness/distraction, road FCW/TTC/lane, YOLO command twin |
 | Dashboard | `dashboard/` | Live web console over MQTT/WebSocket |
 | Wokwi | `wokwi/` | Browser simulation of the hardware |
@@ -23,6 +23,13 @@ python -m pip install -r requirements.txt
 ./run_demo.ps1
 ```
 Dashboard: http://localhost:8080 — buttons under "Simulation" trigger scenarios.
+
+## Demo without hardware (Wokwi)
+The demo for the professor runs the board in [Wokwi](https://wokwi.com) (see [wokwi/README.md](wokwi/README.md)):
+the ESP32-S3 sketch talks to the public broker `broker.emqx.io` as device `sd-wokwi`, and the PC runs the rest.
+```powershell
+./run_wokwi_demo.ps1     # fusion + YOLO edge node (edge/ai_edge.py) + dashboard, opened on sd-wokwi
+```
 
 ## Firmware
 ```powershell

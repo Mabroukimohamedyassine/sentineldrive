@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant U as Dashboard
+  participant B as Broker
+  participant D as ESP32
+  U->>B: config/set {"heat_c":32,"req_id":"c1"}
+  B->>D: config/set
+  D->>D: validation + nvs_set_blob + nvs_commit
+  D->>B: config/state (retenu)
+  D->>B: ack {"req_id":"c1","ok":true}
+  U->>B: history/get {from,to,limit}
+  B->>D: history/get
+  D->>D: lecture hist.old + hist.csv (SPIFFS)
+  loop paquets de 100 lignes
+    D->>B: history/data {chunk, last, rows}
+  end
+  B->>U: courbes historiques

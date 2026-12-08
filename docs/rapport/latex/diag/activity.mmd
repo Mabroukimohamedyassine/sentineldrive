@@ -1,0 +1,15 @@
+flowchart TD
+  A["Boot / réveil"] --> B{"Cause du réveil ?"}
+  B -->|mise sous tension / contact| C["Init NVS, SPIFFS, capteurs, Wi-Fi, MQTT"]
+  B -->|timer park_wake_s| C
+  B -->|PIR / mouvement IMU| C
+  C --> D["Lecture capteurs<br/>IMU 10 Hz · reste 1 Hz"]
+  D --> E{"Seuil dépassé ?"}
+  E -->|oui| F["Action locale (buzzer, LED, ventilo, feux)<br/>+ event MQTT QoS 1"]
+  E -->|non| G
+  F --> G["Télémétrie selon la période du mode"]
+  G --> H["Ligne d'historique horodatée → SPIFFS"]
+  H --> I{"Mode d'énergie"}
+  I -->|ACTIVE / IDLE| D
+  I -->|PARKED / ARMED depuis > délai| J["MPU6050 en mode cycle<br/>ext1 + timer → deep sleep"]
+  J --> A

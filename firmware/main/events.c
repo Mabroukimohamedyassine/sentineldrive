@@ -52,7 +52,7 @@ void events_check(const sensor_data_t *s, float prev_speed_kmh, float dt_s) {
     if (g_state.armed && (s->pir || fabsf(s->g - 1.0f) > 0.15f)) {
         event_publish("THEFT", 2, "intrusion while armed", false); act_buzzer(true, 5000); act_lights(true);
     }
-    if (s->speed_kmh < 8 && s->dist_cm < c->park_cm) {
+    if (s->engine && s->speed_kmh < 8 && s->dist_cm < c->park_cm) {
         snprintf(m, sizeof(m), "obstacle at %.0f cm", s->dist_cm);
         event_publish("PARK_PROXIMITY", 1, m, false); act_buzzer(true, 150);
     }

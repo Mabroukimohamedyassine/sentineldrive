@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant C as Caméra conducteur (driver_cv)
+  participant R as Dashcam (road_cv)
+  participant F as Fusion (edge/cloud)
+  participant D as ESP32
+  participant W as Dashboard
+  C->>F: vision/driver {perclos:0.32, drowsy:true}
+  R->>F: vision/road {fcw:false, ttc:3.1}
+  D->>F: telemetry {speed:92}
+  F->>F: score = PERCLOS 32 + vitesse 21 + … = 71 (HIGH)
+  F->>D: cmd buzzer 1200 ms + LED jaune
+  F->>W: event DROWSY (source:"edge")
+  F-->>W: risk {score:71, level:"HIGH", advice:"pause"}
